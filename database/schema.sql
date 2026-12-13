@@ -21,10 +21,11 @@ CREATE TABLE IF NOT EXISTS utilisateur (
                                            nom_utilisateur VARCHAR(100) NOT NULL,
     prenom_utilisateur VARCHAR(100) NOT NULL,
     email VARCHAR(150) NOT NULL UNIQUE,
+    login VARCHAR(150) NOT NULL UNIQUE,
+    actif BOOLEAN NOT NULL DEFAULT TRUE,
+    telephone VARCHAR(20),
     mot_de_passe VARCHAR(255) NOT NULL,
     statut_utilisateur ENUM(
-                               'ADMINISTRATEUR',
-                               'REGULATEUR',
                                'SECRETAIRE',
                                'MEDECIN'
                            ) NOT NULL
@@ -117,9 +118,14 @@ CREATE TABLE IF NOT EXISTS rendez_vous (
                                            'PLANIFIE',
                                            'CONFIRME',
                                            'ANNULE',
-                                           'TERMINE'
+                                           'TERMINE',
+                                           'ARRIVE',
+                                           'EN_COURS',
+                                           'ABSENT'
 ) NOT NULL DEFAULT 'PLANIFIE',
+    heure_arrivee TIMESTAMP NULL,
     INDEX idx_rdv_date (date_rendez_vous),
+    INDEX idx_rdv_file_attente (date_rendez_vous, statut, heure_arrivee, id_rendez_vous),
     CONSTRAINT fk_rdv_patient
     FOREIGN KEY (patient_id)
     REFERENCES patient(id_patient)
@@ -364,8 +370,19 @@ CREATE TABLE IF NOT EXISTS historique_action (
     REFERENCES utilisateur(id_utilisateur)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- CABINET (US-18)
+CREATE TABLE IF NOT EXISTS cabinet (
+    id_cabinet TINYINT PRIMARY KEY DEFAULT 1,
+    nom VARCHAR(150) NOT NULL,
+    adresse VARCHAR(255),
+    telephone VARCHAR(20),
+    email VARCHAR(150),
+    logo_chemin VARCHAR(255),
+    CONSTRAINT chk_cabinet_unique CHECK (id_cabinet = 1)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- =====================================================
--- FIN DU SCHEMA : 20 TABLES
+-- FIN DES TABLES PRINCIPALES
 -- =====================================================
 
 CREATE TABLE IF NOT EXISTS facture_sequence (
