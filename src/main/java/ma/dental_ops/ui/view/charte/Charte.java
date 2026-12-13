@@ -302,6 +302,23 @@ public final class Charte {
         f.setLocationRelativeTo(null);
     }
 
+    private static final java.time.format.DateTimeFormatter FORMAT_DATE =
+            java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    /** T15 : montant au format de la charte, ex. « 1 230,00 MAD » (null = 0,00 MAD). */
+    public static String montant(java.math.BigDecimal valeur) {
+        java.math.BigDecimal v = (valeur == null ? java.math.BigDecimal.ZERO : valeur)
+                .setScale(2, java.math.RoundingMode.HALF_UP);
+        // espace normale comme séparateur de milliers, quelle que soit la version du JDK
+        return String.format(java.util.Locale.FRANCE, "%,.2f MAD", v)
+                .replace('\u202F', ' ').replace('\u00A0', ' ');
+    }
+
+    /** T15 : date au format de la charte, ex. « 05/03/2026 » (null = chaîne vide). */
+    public static String date(java.time.LocalDate valeur) {
+        return valeur == null ? "" : valeur.format(FORMAT_DATE);
+    }
+
     /** Applique le fond de la zone de travail à une fenêtre. */
     public static void fenetre(RootPaneContainer f) {
         f.getContentPane().setBackground(FOND);

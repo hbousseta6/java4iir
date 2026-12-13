@@ -13,4 +13,7 @@ public interface MedicamentRepository {
     List<Medicament> findAll();
 
     void updateStock(Long id, Integer stock);
+
+    /** Modifie le nom, la description, le dosage, la forme, le stock et l'état actif. */
+    Medicament update(Medicament medicament);
 }

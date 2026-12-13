@@ -27,8 +27,8 @@ public class OrdonnanceRepositoryImpl implements OrdonnanceRepository {
     public Ordonnance save(Ordonnance ordonnance) {
         String sql = """
                 INSERT INTO ordonnance
-                (consultation_id, date_ordonnance, instructions, statut)
-                VALUES (?, ?, ?, ?)
+                (consultation_id, date_ordonnance, instructions, statut, date_emission)
+                VALUES (?, ?, ?, ?, ?)
                 """;
 
         try (Connection c = connectionFactory.createConnection();
@@ -38,6 +38,7 @@ public class OrdonnanceRepositoryImpl implements OrdonnanceRepository {
             ps.setDate(2, Date.valueOf(ordonnance.getDateOrdonnance()));
             ps.setString(3, ordonnance.getInstructions());
             ps.setString(4, statut(ordonnance).name());
+            ps.setDate(5, ordonnance.getDateEmission() == null ? null : Date.valueOf(ordonnance.getDateEmission()));
 
             ps.executeUpdate();
 
@@ -94,7 +95,7 @@ public class OrdonnanceRepositoryImpl implements OrdonnanceRepository {
     public Ordonnance update(Ordonnance ordonnance) {
         String sql = """
                 UPDATE ordonnance
-                SET consultation_id = ?, date_ordonnance = ?, instructions = ?, statut = ?
+                SET consultation_id = ?, date_ordonnance = ?, instructions = ?, statut = ?, date_emission = ?
                 WHERE id_ordonnance = ?
                 """;
 
@@ -105,7 +106,8 @@ public class OrdonnanceRepositoryImpl implements OrdonnanceRepository {
             ps.setDate(2, Date.valueOf(ordonnance.getDateOrdonnance()));
             ps.setString(3, ordonnance.getInstructions());
             ps.setString(4, statut(ordonnance).name());
-            ps.setLong(5, ordonnance.getId());
+            ps.setDate(5, ordonnance.getDateEmission() == null ? null : Date.valueOf(ordonnance.getDateEmission()));
+            ps.setLong(6, ordonnance.getId());
 
             if (ps.executeUpdate() == 0) {
                 throw new RuntimeException("Ordonnance introuvable");
@@ -144,6 +146,7 @@ public class OrdonnanceRepositoryImpl implements OrdonnanceRepository {
                 .dateOrdonnance(rs.getDate("date_ordonnance").toLocalDate())
                 .instructions(rs.getString("instructions"))
                 .statut(StatutOrdonnance.valueOf(rs.getString("statut")))
+                .dateEmission(rs.getObject("date_emission", java.time.LocalDate.class))
                 .build();
     }
 }

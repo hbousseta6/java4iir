@@ -22,6 +22,8 @@ import ma.dental_ops.service.api.RendezVousService;
 import ma.dental_ops.service.api.UtilisateurService;
 import ma.dental_ops.service.implementation.CaisseServiceImpl;
 import ma.dental_ops.ui.controller.ActeController;
+import ma.dental_ops.ui.controller.InterventionController;
+import ma.dental_ops.ui.controller.MedicamentController;
 import ma.dental_ops.ui.controller.AgendaController;
 import ma.dental_ops.ui.controller.AntecedentController;
 import ma.dental_ops.ui.controller.CaisseController;
@@ -174,7 +176,8 @@ public class MainView extends JFrame {
         Section medical = new Section("Médical");
         if (session.peut(Droit.GERER_CONSULTATIONS)) {
             medical.ajouter("Consultations", IconeCharte.Type.DENT,
-                    () -> afficher("Consultations", () -> new ConsultationView(context.getBean(ConsultationService.class))));
+                    () -> afficher("Consultations", () -> new ConsultationView(context.getBean(ConsultationService.class),
+                            context.getBean(InterventionController.class))));
         }
         if (session.peut(Droit.GERER_DOSSIER_MEDICAL)) {
             medical.ajouter("Antécédents médicaux", IconeCharte.Type.PRESSE_PAPIERS,
@@ -190,6 +193,8 @@ public class MainView extends JFrame {
         if (session.peut(Droit.GERER_REFERENTIELS)) {
             medical.ajouter("Référentiel des actes", IconeCharte.Type.LIVRE,
                     () -> afficher("Référentiel des actes", () -> new ActeView(context.getBean(ActeController.class))));
+            medical.ajouter("Médicaments", IconeCharte.Type.LIVRE,
+                    () -> afficher("Médicaments", () -> new MedicamentView(context.getBean(MedicamentController.class))));
         }
 
         Section finances = new Section("Finances");

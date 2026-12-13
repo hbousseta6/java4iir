@@ -1,5 +1,11 @@
 package ma.dental_ops.config;
 
+import ma.dental_ops.repository.api.DocumentMedicalRepository;
+import ma.dental_ops.repository.api.InterventionRepository;
+import ma.dental_ops.service.api.InterventionService;
+import ma.dental_ops.service.api.MedicamentService;
+import ma.dental_ops.ui.controller.InterventionController;
+import ma.dental_ops.ui.controller.MedicamentController;
 import ma.dental_ops.repository.api.*;
 import ma.dental_ops.service.api.*;
 import ma.dental_ops.ui.controller.*;
@@ -244,6 +250,20 @@ public final class ApplicationContext {
         register(ActeService.class, createOuDefaut("service.acte", ActeService.class,
                 "ma.dental_ops.service.implementation.ActeServiceImpl",
                 new Class<?>[]{ActeRepository.class}, getBean(ActeRepository.class)));
+        // ----- US-09 / US-10 / US-11 : interventions, médicaments et impression (clés facultatives) -----
+        register(InterventionRepository.class, createOuDefaut("repository.intervention", InterventionRepository.class,
+                "ma.dental_ops.repository.jdbcMySql.InterventionRepositoryImpl",
+                new Class<?>[]{JdbcConnectionFactory.class}, connectionFactory));
+        register(DocumentMedicalRepository.class, createOuDefaut("repository.documentMedical", DocumentMedicalRepository.class,
+                "ma.dental_ops.repository.jdbcMySql.DocumentMedicalRepositoryImpl",
+                new Class<?>[]{JdbcConnectionFactory.class}, connectionFactory));
+        register(InterventionService.class, createOuDefaut("service.intervention", InterventionService.class,
+                "ma.dental_ops.service.implementation.InterventionServiceImpl",
+                new Class<?>[]{InterventionRepository.class, ActeRepository.class},
+                getBean(InterventionRepository.class), getBean(ActeRepository.class)));
+        register(MedicamentService.class, createOuDefaut("service.medicament", MedicamentService.class,
+                "ma.dental_ops.service.implementation.MedicamentServiceImpl",
+                new Class<?>[]{MedicamentRepository.class}, getBean(MedicamentRepository.class)));
         register(OrdonnanceService.class, createOuDefaut("service.ordonnance", OrdonnanceService.class,
                 "ma.dental_ops.service.implementation.OrdonnanceServiceImpl",
                 new Class<?>[]{OrdonnanceRepository.class, OrdonnanceMedicamentRepository.class, MedicamentRepository.class}, getBean(OrdonnanceRepository.class), getBean(OrdonnanceMedicamentRepository.class), getBean(MedicamentRepository.class)));
@@ -292,10 +312,19 @@ public final class ApplicationContext {
                 new Class<?>[]{ActeService.class}, getBean(ActeService.class)));
         register(OrdonnanceController.class, createOuDefaut("controller.ordonnance", OrdonnanceController.class,
                 "ma.dental_ops.ui.controller.OrdonnanceController",
-                new Class<?>[]{OrdonnanceService.class, MedicamentRepository.class}, getBean(OrdonnanceService.class), getBean(MedicamentRepository.class)));
+                new Class<?>[]{OrdonnanceService.class, MedicamentRepository.class, DocumentMedicalRepository.class},
+                getBean(OrdonnanceService.class), getBean(MedicamentRepository.class), getBean(DocumentMedicalRepository.class)));
         register(CertificatMedicalController.class, createOuDefaut("controller.certificatMedical", CertificatMedicalController.class,
                 "ma.dental_ops.ui.controller.CertificatMedicalController",
-                new Class<?>[]{CertificatMedicalService.class}, getBean(CertificatMedicalService.class)));
+                new Class<?>[]{CertificatMedicalService.class, DocumentMedicalRepository.class},
+                getBean(CertificatMedicalService.class), getBean(DocumentMedicalRepository.class)));
+        register(InterventionController.class, createOuDefaut("controller.intervention", InterventionController.class,
+                "ma.dental_ops.ui.controller.InterventionController",
+                new Class<?>[]{InterventionService.class, ActeService.class},
+                getBean(InterventionService.class), getBean(ActeService.class)));
+        register(MedicamentController.class, createOuDefaut("controller.medicament", MedicamentController.class,
+                "ma.dental_ops.ui.controller.MedicamentController",
+                new Class<?>[]{MedicamentService.class}, getBean(MedicamentService.class)));
 
     }
 

@@ -26,6 +26,7 @@ import static ma.dental_ops.service.ActeServiceTest.connecter;
 public class OrdonnanceServiceTest extends TestCase {
 
     private static final long AMOXICILLINE = 1L;
+    private static final long INACTIF = 2L;
 
     private FakeOrdonnanceRepository ordonnances;
     private FakeLigneRepository lignes;
@@ -178,6 +179,45 @@ public class OrdonnanceServiceTest extends TestCase {
         assertInvalide(() -> service.emettreOrdonnance(42L), "Ordonnance introuvable");
     }
 
+    // ----- US-10 : CA-25 médicament actif, nom figé, date d'émission -----
+
+    public void testMedicamentInactifNePeutPasEtrePrescrit() {
+        assertInvalide(() -> service.creerOrdonnance(ordonnance(10L), List.of(ligne(INACTIF, 1, "1 cuillère"))),
+                OrdonnanceServiceImpl.MESSAGE_MEDICAMENT_INACTIF);
+        assertTrue(ordonnances.findAll().isEmpty());
+    }
+
+    public void testNomDuMedicamentFigeSurLaLigne() {
+        Ordonnance creee = service.creerOrdonnance(ordonnance(10L), List.of(ligne(AMOXICILLINE, 2, "1 cp")));
+
+        assertEquals("Amoxicilline 500 mg", lignes.findByOrdonnanceId(creee.getId()).get(0).getNomMedicament());
+    }
+
+    public void testEmissionRenseigneLaDateEmission() {
+        Ordonnance creee = service.creerOrdonnance(ordonnance(10L), List.of(ligne(AMOXICILLINE, 2, "1 cp")));
+        assertNull(creee.getDateEmission());
+
+        Ordonnance emise = service.emettreOrdonnance(creee.getId());
+
+        assertEquals(StatutOrdonnance.EMISE, emise.getStatut());
+        assertEquals(LocalDate.now(), emise.getDateEmission());
+    }
+
+    public void testOrdonnanceSansLigneNePeutPasEtreEmise() {
+        Ordonnance vide = ordonnances.save(ordonnance(10L));
+
+        try {
+            service.emettreOrdonnance(vide.getId());
+            fail("Une ordonnance sans ligne ne doit pas être émise.");
+        } catch (IllegalStateException attendu) {
+            assertEquals(StatutOrdonnance.BROUILLON, ordonnances.findById(vide.getId()).getStatut());
+        }
+    }
+
+    public void testRechercheOrdonnanceInexistanteRefusee() {
+        assertInvalide(() -> service.rechercherOrdonnance(99L), "Ordonnance introuvable");
+    }
+
     private static void assertEmise(Runnable action) {
         try {
             action.run();
@@ -259,16 +299,27 @@ public class OrdonnanceServiceTest extends TestCase {
 
         @Override
         public Medicament findById(Long id) {
-            return id == AMOXICILLINE ? Medicament.builder().id(id).nom("Amoxicilline").build() : null;
+            if (id == AMOXICILLINE) {
+                return Medicament.builder().id(id).nom("Amoxicilline").dosage("500 mg").build();
+            }
+            if (id == INACTIF) {
+                return Medicament.builder().id(id).nom("Ancien sirop").actif(false).build();
+            }
+            return null;
         }
 
         @Override
         public List<Medicament> findAll() {
-            return List.of(findById(AMOXICILLINE));
+            return List.of(findById(AMOXICILLINE), findById(INACTIF));
         }
 
         @Override
         public void updateStock(Long id, Integer stock) {
+        }
+
+        @Override
+        public Medicament update(Medicament medicament) {
+            return medicament;
         }
     }
 }

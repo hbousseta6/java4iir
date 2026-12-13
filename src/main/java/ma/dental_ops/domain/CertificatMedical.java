@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import ma.dental_ops.common.enums.StatutCertificat;
 
 import java.time.LocalDate;
 
@@ -23,4 +24,8 @@ public class CertificatMedical {
     private LocalDate dateDebut;
     private LocalDate dateFin;
     private String observations;
+    @Builder.Default
+    private StatutCertificat statut = StatutCertificat.BROUILLON;
+    /** Renseignée au moment de l'émission. */
+    private LocalDate dateEmission;
 }

@@ -4,7 +4,6 @@ import ma.dental_ops.common.enums.Droit;
 import ma.dental_ops.common.security.Session;
 import ma.dental_ops.domain.Utilisateur;
 import ma.dental_ops.dto.DossierMedecinDTO;
-import ma.dental_ops.dto.PageResult;
 import ma.dental_ops.dto.PatientSecretariatDTO;
 import ma.dental_ops.dto.ResponseDTO;
 import ma.dental_ops.dto.SituationFinanciereDTO;
@@ -14,10 +13,13 @@ import ma.dental_ops.ui.view.charte.Charte;
 import ma.dental_ops.ui.view.charte.IconeCharte;
 
 import javax.swing.*;
-import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.function.Consumer;
 
 public class PatientListView extends JFrame {
     private static final int PAGE_SIZE = 25;
@@ -25,10 +27,10 @@ public class PatientListView extends JFrame {
     private final CaisseController caisseController;
     private final JTextField recherche = Charte.champ(new JTextField(24));
     private final JLabel pagination = new JLabel(" ");
-    private final DefaultTableModel model = new DefaultTableModel(
-            new Object[]{"ID", "Nom", "Prénom", "Téléphone", "Email", "État"}, 0) {
-        @Override public boolean isCellEditable(int row, int column) { return false; }
-    };
+    private final PatientTableModel model = new PatientTableModel();
+    /** Composants désactivés pendant un appel au service (SwingWorker). */
+    private final List<JComponent> actionsActives = new ArrayList<>();
+    private boolean occupe;
     private final JTable table = new JTable(model);
     private final JButton precedent = Charte.boutonSecondaire("", IconeCharte.Type.CHEVRON_GAUCHE);
     private final JButton suivant = Charte.boutonSecondaire("", IconeCharte.Type.CHEVRON_DROITE);
@@ -87,6 +89,7 @@ public class PatientListView extends JFrame {
         btnArchiver.addActionListener(e -> archiverPatient());
         actions.add(btnModifier);
         actions.add(btnArchiver);
+        actionsActives.addAll(List.of(btnNouveau, chercher, btnModifier, btnArchiver, recherche, table));
         // Le dossier médical est réservé au médecin (§1.4)
         if (Session.getInstance().peut(Droit.GERER_DOSSIER_MEDICAL)) {
             JButton btnDossier = Charte.boutonSecondaire("Ouvrir le dossier", null);
@@ -131,19 +134,45 @@ public class PatientListView extends JFrame {
     }
 
     private void chargerPage() {
-        try {
-            PageResult<PatientSecretariatDTO> result = controller.rechercher(recherche.getText(), page, PAGE_SIZE);
-            model.setRowCount(0);
-            for (PatientSecretariatDTO p : result.items()) {
-                model.addRow(new Object[]{p.getId(), p.getNom(), p.getPrenom(), p.getTelephone(), p.getEmail(), p.isArchive() ? "Archivé" : "Actif"});
-            }
+        String texte = recherche.getText();
+        int pageDemandee = page;
+        executer(() -> controller.rechercher(texte, pageDemandee, PAGE_SIZE), result -> {
+            model.remplacer(result.items());
             totalPages = result.totalPages();
             pagination.setText(result.totalItems() + " patient(s) · page " + (totalPages == 0 ? 0 : page + 1) + " / " + totalPages);
-            precedent.setEnabled(page > 0);
-            suivant.setEnabled(page + 1 < totalPages);
-        } catch (RuntimeException ex) {
-            erreur(ex);
-        }
+        });
+    }
+
+    /**
+     * T06 : appel au service hors de l'EDT ; la fenêtre ne se bloque pas et les boutons
+     * sont désactivés pendant l'appel (pas de double clic).
+     */
+    private <T> void executer(Callable<T> action, Consumer<T> resultat) {
+        if (occupe) return;
+        occupe = true;
+        actionsActives.forEach(c -> c.setEnabled(false));
+        precedent.setEnabled(false);
+        suivant.setEnabled(false);
+        setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        new SwingWorker<T, Void>() {
+            @Override protected T doInBackground() throws Exception { return action.call(); }
+            @Override protected void done() {
+                occupe = false;
+                actionsActives.forEach(c -> c.setEnabled(true));
+                precedent.setEnabled(page > 0);
+                suivant.setEnabled(page + 1 < totalPages);
+                setCursor(Cursor.getDefaultCursor());
+                try {
+                    resultat.accept(get());
+                    precedent.setEnabled(page > 0);
+                    suivant.setEnabled(page + 1 < totalPages);
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException ex) {
+                    erreur(ex.getCause() instanceof RuntimeException r ? r : new RuntimeException(ex.getCause()));
+                }
+            }
+        }.execute();
     }
 
     // --- US-02 : création du patient et de son dossier médical ---
@@ -156,11 +185,13 @@ public class PatientListView extends JFrame {
             dialog.setVisible(true);
             if (!dialog.estValide()) return;
 
-            ResponseDTO<PatientSecretariatDTO> reponse = controller.creer(dialog.getDemande());
-            if (!afficher(reponse)) return;
-            recherche.setText(reponse.data().getNom());
-            page = 0;
-            chargerPage();
+            var demande = dialog.getDemande();
+            executer(() -> controller.creer(demande), reponse -> {
+                if (!afficher(reponse)) return;
+                recherche.setText(reponse.data().getNom());
+                page = 0;
+                chargerPage();
+            });
         } catch (RuntimeException ex) {
             erreur(ex);
         }
@@ -180,9 +211,10 @@ public class PatientListView extends JFrame {
             dialog.setVisible(true);
             if (!dialog.estValide()) return;
 
-            if (afficher(controller.modifier(dialog.getDemande()))) {
-                chargerPage();
-            }
+            var demande = dialog.getDemande();
+            executer(() -> controller.modifier(demande), reponse -> {
+                if (afficher(reponse)) chargerPage();
+            });
         } catch (RuntimeException ex) {
             erreur(ex);
         }
@@ -201,9 +233,9 @@ public class PatientListView extends JFrame {
                     JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
                 return;
             }
-            if (afficher(controller.archiver(id, archiver))) {
-                chargerPage();
-            }
+            executer(() -> controller.archiver(id, archiver), reponse -> {
+                if (afficher(reponse)) chargerPage();
+            });
         } catch (RuntimeException ex) {
             erreur(ex);
         }
@@ -248,7 +280,7 @@ public class PatientListView extends JFrame {
             JOptionPane.showMessageDialog(this, "Veuillez sélectionner un patient.");
             return null;
         }
-        return ((Number) model.getValueAt(table.convertRowIndexToModel(row), 0)).longValue();
+        return model.getPatient(table.convertRowIndexToModel(row)).getId();
     }
 
     /** Affiche le message de la réponse du service ; renvoie true en cas de succès. */

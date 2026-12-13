@@ -26,8 +26,8 @@ public class OrdonnanceMedicamentRepositoryImpl
     public OrdonnanceMedicament save(OrdonnanceMedicament ligne) {
         String sql = """
                 INSERT INTO ordonnance_medicament
-                (ordonnance_id, medicament_id, posologie, duree, quantite)
-                VALUES (?, ?, ?, ?, ?)
+                (ordonnance_id, medicament_id, posologie, duree, quantite, nom_medicament_snapshot)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """;
 
         try (Connection c = connectionFactory.createConnection();
@@ -38,6 +38,7 @@ public class OrdonnanceMedicamentRepositoryImpl
             ps.setString(3, ligne.getPosologie());
             ps.setString(4, ligne.getDuree());
             ps.setInt(5, ligne.getQuantite());
+            ps.setString(6, ligne.getNomMedicament());
 
             ps.executeUpdate();
 
@@ -75,6 +76,7 @@ public class OrdonnanceMedicamentRepositoryImpl
                             .posologie(rs.getString("posologie"))
                             .duree(rs.getString("duree"))
                             .quantite(rs.getInt("quantite"))
+                            .nomMedicament(rs.getString("nom_medicament_snapshot"))
                             .build());
                 }
             }

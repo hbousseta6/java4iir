@@ -21,4 +21,6 @@ public class Ordonnance {
     private String instructions;
     @Builder.Default
     private StatutOrdonnance statut = StatutOrdonnance.BROUILLON;
+    /** Renseignée au moment de l'émission. */
+    private LocalDate dateEmission;
 }

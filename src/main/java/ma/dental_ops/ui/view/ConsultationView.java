@@ -26,11 +26,20 @@ public class ConsultationView extends JFrame {
     private final JButton creer = new JButton("Créer pour ce RDV");
     private final JButton enregistrer = new JButton("Enregistrer l'observation");
     private final JButton cloturer = new JButton("Clôturer (VALIDEE)");
+    private final JButton interventions = new JButton("Interventions (actes)…");
+    private final ma.dental_ops.ui.controller.InterventionController interventionController;
     private List<Consultation> consultations = List.of();
     private Consultation courante;
     private boolean busy;
 
     public ConsultationView(ConsultationService service) {
+        this(service, null);
+    }
+
+    /** US-09 : avec le contrôleur des interventions, le bouton « Interventions » est disponible. */
+    public ConsultationView(ConsultationService service,
+                            ma.dental_ops.ui.controller.InterventionController interventionController) {
+        this.interventionController = interventionController;
         ma.dental_ops.common.security.Session.getInstance().exiger(
                 ma.dental_ops.common.enums.Droit.GERER_CONSULTATIONS);
         this.service = service;
@@ -49,6 +58,9 @@ public class ConsultationView extends JFrame {
         JPanel actions = new JPanel();
         actions.add(enregistrer);
         actions.add(cloturer);
+        if (interventionController != null) {
+            actions.add(interventions);
+        }
         edition.add(actions, BorderLayout.SOUTH);
         JPanel contenu = new JPanel(new BorderLayout(10, 10));
         contenu.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
@@ -67,6 +79,12 @@ public class ConsultationView extends JFrame {
             }
         });
         charger.addActionListener(e -> charger());
+        interventions.addActionListener(e -> {
+            Consultation c = courante;
+            if (c == null) return;
+            new InterventionsDialog(this, interventionController, c.getIdConsultation(),
+                    c.getStatut() == StatutConsultation.EN_COURS).setVisible(true);
+        });
         creer.addActionListener(e -> {
             try {
                 Long dossierId = identifiant(dossier);
@@ -157,6 +175,7 @@ public class ConsultationView extends JFrame {
         observation.setEditable(editable);
         enregistrer.setEnabled(editable);
         cloturer.setEnabled(editable);
+        interventions.setEnabled(!busy && courante != null);
     }
 
     private Long identifiant(JTextField champ) {

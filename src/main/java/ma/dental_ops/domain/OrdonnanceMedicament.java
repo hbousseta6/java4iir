@@ -17,4 +17,6 @@ public class OrdonnanceMedicament {
     private String posologie;
     private String duree;
     private Integer quantite;
+    /** Nom du médicament copié au moment de la prescription (le document ne change plus ensuite). */
+    private String nomMedicament;
 }

@@ -116,6 +116,24 @@ public class CertificatMedicalRepositoryImpl implements CertificatMedicalReposit
         }
     }
 
+    @Override
+    public CertificatMedical marquerEmis(Long id, java.time.LocalDate dateEmission) {
+        String sql = "UPDATE certificat_medical SET statut = 'EMIS', date_emission = ? "
+                + "WHERE id_certificat = ? AND statut = 'BROUILLON'";
+
+        try (Connection conn = connectionFactory.createConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setDate(1, Date.valueOf(dateEmission));
+            ps.setLong(2, id);
+            ps.executeUpdate();
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Erreur lors de l'émission du certificat", e);
+        }
+        return findById(id);
+    }
+
     private CertificatMedical mapCertificat(ResultSet rs) throws SQLException {
         return CertificatMedical.builder()
                 .id(rs.getLong("id_certificat"))
@@ -126,6 +144,8 @@ public class CertificatMedicalRepositoryImpl implements CertificatMedicalReposit
                 .observations(rs.getString("observations"))
                 .dateDebut(rs.getObject("date_debut", java.time.LocalDate.class))
                 .dateFin(rs.getObject("date_fin", java.time.LocalDate.class))
+                .statut(ma.dental_ops.common.enums.StatutCertificat.valueOf(rs.getString("statut")))
+                .dateEmission(rs.getObject("date_emission", java.time.LocalDate.class))
                 .build();
     }
 }

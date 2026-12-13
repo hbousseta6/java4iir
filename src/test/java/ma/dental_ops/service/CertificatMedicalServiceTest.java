@@ -1,6 +1,7 @@
 package ma.dental_ops.service;
 
 import junit.framework.TestCase;
+import ma.dental_ops.common.enums.StatutCertificat;
 import ma.dental_ops.common.enums.StatutUtilisateur;
 import ma.dental_ops.common.security.Session;
 import ma.dental_ops.domain.CertificatMedical;
@@ -125,6 +126,69 @@ public class CertificatMedicalServiceTest extends TestCase {
         assertNotNull(service.creerCertificat(debutSeul).getId());
     }
 
+    // ----- US-11 : cycle BROUILLON -> EMIS, durée calculée -----
+
+    public void testCertificatCreeEnBrouillonSansDateEmission() {
+        CertificatMedical cree = service.creerCertificat(certificat(10L, "Soin", 1));
+
+        assertEquals(StatutCertificat.BROUILLON, cree.getStatut());
+        assertNull(cree.getDateEmission());
+    }
+
+    public void testEmissionFixeStatutEtDateEmission() {
+        CertificatMedical cree = service.creerCertificat(certificat(10L, "Soin", 1));
+
+        CertificatMedical emis = service.emettreCertificat(cree.getId());
+
+        assertEquals(StatutCertificat.EMIS, emis.getStatut());
+        assertEquals(LocalDate.now(), emis.getDateEmission());
+    }
+
+    public void testCertificatEmisNePeutEtreNiReemisNiSupprime() {
+        Long id = service.creerCertificat(certificat(10L, "Soin", 1)).getId();
+        service.emettreCertificat(id);
+
+        assertEmis(() -> service.emettreCertificat(id));
+        assertEmis(() -> service.supprimerCertificat(id));
+        assertNotNull(repository.findById(id));
+    }
+
+    public void testSuppressionDUnBrouillonAcceptee() {
+        Long id = service.creerCertificat(certificat(10L, "Soin", 1)).getId();
+
+        service.supprimerCertificat(id);
+
+        assertNull(repository.findById(id));
+    }
+
+    public void testEmissionCertificatInexistantRefusee() {
+        assertInvalide(() -> service.emettreCertificat(99L), "Certificat introuvable");
+    }
+
+    public void testSecretaireNePeutPasEmettre() {
+        Long id = service.creerCertificat(certificat(10L, "Soin", 1)).getId();
+        connecter(StatutUtilisateur.SECRETAIRE);
+
+        assertRefuse(() -> service.emettreCertificat(id));
+    }
+
+    public void testDureeCalculeeDepuisLaPeriode() {
+        CertificatMedical c = certificat(10L, "Extraction dentaire", null);
+        c.setDateDebut(LocalDate.of(2026, 12, 7));
+        c.setDateFin(LocalDate.of(2026, 12, 9));
+
+        assertEquals(Integer.valueOf(3), service.creerCertificat(c).getDureeRepos());
+    }
+
+    private static void assertEmis(Runnable action) {
+        try {
+            action.run();
+            fail("Un certificat émis doit être refusé.");
+        } catch (IllegalStateException attendu) {
+            assertEquals(CertificatMedicalServiceImpl.MESSAGE_CERTIFICAT_EMIS, attendu.getMessage());
+        }
+    }
+
     // ----- outils -----
 
     private static CertificatMedical certificat(Long consultationId, String motif, Integer dureeRepos) {
@@ -156,6 +220,14 @@ public class CertificatMedicalServiceTest extends TestCase {
         @Override
         public void deleteById(Long id) {
             donnees.remove(id);
+        }
+
+        @Override
+        public CertificatMedical marquerEmis(Long id, LocalDate dateEmission) {
+            CertificatMedical c = donnees.get(id);
+            c.setStatut(StatutCertificat.EMIS);
+            c.setDateEmission(dateEmission);
+            return c;
         }
     }
 }

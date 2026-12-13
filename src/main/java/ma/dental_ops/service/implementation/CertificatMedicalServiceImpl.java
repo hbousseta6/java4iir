@@ -2,11 +2,13 @@
 package ma.dental_ops.service.implementation;
 import ma.dental_ops.common.security.Session;
 import ma.dental_ops.common.enums.Droit;
+import ma.dental_ops.common.enums.StatutCertificat;
 
 import ma.dental_ops.domain.CertificatMedical;
 import ma.dental_ops.repository.api.CertificatMedicalRepository;
 import ma.dental_ops.service.api.CertificatMedicalService;
 
+import java.time.LocalDate;
 import java.util.List;
 
 public class CertificatMedicalServiceImpl implements CertificatMedicalService {
@@ -19,6 +21,8 @@ public class CertificatMedicalServiceImpl implements CertificatMedicalService {
 
     public static final String MESSAGE_PERIODE_INVALIDE =
             "La date de fin ne peut pas être avant la date de début.";
+    public static final String MESSAGE_CERTIFICAT_EMIS =
+            "Certificat émis : il ne peut plus être modifié ni supprimé.";
 
     @Override
     public CertificatMedical creerCertificat(CertificatMedical certificat) {
@@ -53,6 +57,15 @@ public class CertificatMedicalServiceImpl implements CertificatMedicalService {
             throw new IllegalArgumentException(MESSAGE_PERIODE_INVALIDE);
         }
 
+        // Durée calculée à partir de la période quand le médecin ne la saisit pas
+        if (certificat.getDureeRepos() == null
+                && certificat.getDateDebut() != null && certificat.getDateFin() != null) {
+            certificat.setDureeRepos(CertificatMedicalService.dureeEnJours(
+                    certificat.getDateDebut(), certificat.getDateFin()));
+        }
+
+        certificat.setStatut(StatutCertificat.BROUILLON);
+        certificat.setDateEmission(null);
         return repository.save(certificat);
     }
 
@@ -74,9 +87,28 @@ public class CertificatMedicalServiceImpl implements CertificatMedicalService {
     @Override
     public void supprimerCertificat(Long id) {
         Session.getInstance().exiger(Droit.GERER_DOCUMENTS_MEDICAUX);
+        exigerBrouillon(id);
+        repository.deleteById(id);
+    }
+
+    @Override
+    public CertificatMedical emettreCertificat(Long id) {
+        Session.getInstance().exiger(Droit.GERER_DOCUMENTS_MEDICAUX);
+        exigerBrouillon(id);
+        return repository.marquerEmis(id, LocalDate.now());
+    }
+
+    private CertificatMedical exigerBrouillon(Long id) {
         if (id == null) {
             throw new IllegalArgumentException("ID obligatoire");
         }
-        repository.deleteById(id);
+        CertificatMedical certificat = repository.findById(id);
+        if (certificat == null) {
+            throw new IllegalArgumentException("Certificat introuvable");
+        }
+        if (certificat.getStatut() == StatutCertificat.EMIS) {
+            throw new IllegalStateException(MESSAGE_CERTIFICAT_EMIS);
+        }
+        return certificat;
     }
 }

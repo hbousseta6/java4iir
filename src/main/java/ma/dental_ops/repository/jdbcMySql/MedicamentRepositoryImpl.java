@@ -25,8 +25,8 @@ public class MedicamentRepositoryImpl implements MedicamentRepository {
     public Medicament save(Medicament m) {
         String sql = """
                 INSERT INTO medicament
-                (nom, description, dosage, forme, stock)
-                VALUES (?, ?, ?, ?, ?)
+                (nom, description, dosage, forme, stock, actif)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """;
 
         try (Connection c = connectionFactory.createConnection();
@@ -36,7 +36,8 @@ public class MedicamentRepositoryImpl implements MedicamentRepository {
             ps.setString(2, m.getDescription());
             ps.setString(3, m.getDosage());
             ps.setString(4, m.getForme());
-            ps.setInt(5, m.getStock());
+            ps.setInt(5, m.getStock() == null ? 0 : m.getStock());
+            ps.setBoolean(6, !Boolean.FALSE.equals(m.getActif()));
 
             ps.executeUpdate();
 
@@ -108,6 +109,35 @@ public class MedicamentRepositoryImpl implements MedicamentRepository {
         }
     }
 
+    @Override
+    public Medicament update(Medicament m) {
+        String sql = """
+                UPDATE medicament
+                SET nom = ?, description = ?, dosage = ?, forme = ?, stock = ?, actif = ?
+                WHERE id_medicament = ?
+                """;
+
+        try (Connection c = connectionFactory.createConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+
+            ps.setString(1, m.getNom());
+            ps.setString(2, m.getDescription());
+            ps.setString(3, m.getDosage());
+            ps.setString(4, m.getForme());
+            ps.setInt(5, m.getStock() == null ? 0 : m.getStock());
+            ps.setBoolean(6, !Boolean.FALSE.equals(m.getActif()));
+            ps.setLong(7, m.getId());
+
+            if (ps.executeUpdate() == 0) {
+                throw new RuntimeException("Médicament introuvable");
+            }
+            return m;
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Erreur de modification du médicament", e);
+        }
+    }
+
     private Medicament mapper(ResultSet rs) throws SQLException {
         return Medicament.builder()
                 .id(rs.getLong("id_medicament"))
@@ -116,6 +146,7 @@ public class MedicamentRepositoryImpl implements MedicamentRepository {
                 .dosage(rs.getString("dosage"))
                 .forme(rs.getString("forme"))
                 .stock(rs.getInt("stock"))
+                .actif(rs.getBoolean("actif"))
                 .build();
     }
 }

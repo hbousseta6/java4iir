@@ -154,7 +154,7 @@ public class OrdonnanceView extends JFrame {
         panel.add(titreCarte("Liste des ordonnances"), BorderLayout.NORTH);
 
         ordonnancesModel = new DefaultTableModel(
-                new String[]{"ID", "Consultation", "Date", "Instructions", "Statut"}, 0
+                new String[]{"ID", "Consultation", "Date", "Instructions", "Statut", "Émise le"}, 0
         ) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -175,10 +175,14 @@ public class OrdonnanceView extends JFrame {
         BoutonCharte btnEmettre = Charte.boutonPrincipal("Émettre", null);
         btnEmettre.addActionListener(e -> emettreOrdonnance(table));
 
+        BoutonCharte btnImprimer = Charte.boutonSecondaire("Aperçu / Imprimer", IconeCharte.Type.DOCUMENT);
+        btnImprimer.addActionListener(e -> imprimerOrdonnance(table));
+
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         actions.setOpaque(false);
         actions.add(btnActualiser);
         actions.add(btnSupprimer);
+        actions.add(btnImprimer);
         actions.add(btnEmettre);
 
         panel.add(Charte.defilement(table), BorderLayout.CENTER);
@@ -226,7 +230,7 @@ public class OrdonnanceView extends JFrame {
                             list, value, index, isSelected, cellHasFocus);
 
                     if (value instanceof Medicament) {
-                        setText(((Medicament) value).getNom());
+                        setText(value.toString());
                     }
                     return this;
                 }
@@ -266,7 +270,7 @@ public class OrdonnanceView extends JFrame {
             lignes.add(ligne);
 
             lignesModel.addRow(new Object[]{
-                    medicament.getNom(),
+                    medicament.toString(),
                     posologie,
                     duree,
                     quantite
@@ -320,7 +324,8 @@ public class OrdonnanceView extends JFrame {
                         ordonnance.getConsultationId(),
                         ordonnance.getDateOrdonnance(),
                         ordonnance.getInstructions(),
-                        ordonnance.getStatut() == StatutOrdonnance.EMISE ? "Émise" : "Brouillon"
+                        ordonnance.getStatut() == StatutOrdonnance.EMISE ? "Émise" : "Brouillon",
+                        Charte.date(ordonnance.getDateEmission())
                 });
             }
 
@@ -361,6 +366,27 @@ public class OrdonnanceView extends JFrame {
                 JOptionPane.showMessageDialog(this,
                         "Erreur : " + e.getMessage());
             }
+        }
+    }
+
+    /** US-10 / CA-35 : aperçu puis impression ; rien n'est enregistré, une réimpression ne crée rien. */
+    private void imprimerOrdonnance(JTable table) {
+        int selectedRow = table.getSelectedRow();
+        if (selectedRow == -1) {
+            JOptionPane.showMessageDialog(this, "Sélectionnez une ordonnance");
+            return;
+        }
+        Long id = Long.parseLong(ordonnancesModel.getValueAt(selectedRow, 0).toString());
+        if (!"Émise".equals(ordonnancesModel.getValueAt(selectedRow, 4))
+                && JOptionPane.showConfirmDialog(this,
+                "Cette ordonnance est encore un brouillon. Imprimer quand même un aperçu ?",
+                "Ordonnance non émise", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
+            return;
+        }
+        try {
+            controller.preparerImpression(id).apercu(this);
+        } catch (RuntimeException e) {
+            JOptionPane.showMessageDialog(this, "Erreur : " + e.getMessage());
         }
     }
 

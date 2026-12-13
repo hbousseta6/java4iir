@@ -11,6 +11,9 @@ import ma.dental_ops.repository.api.OrdonnanceMedicamentRepository;
 import ma.dental_ops.repository.api.MedicamentRepository;
 import ma.dental_ops.service.api.OrdonnanceService;
 
+import ma.dental_ops.domain.Medicament;
+
+import java.time.LocalDate;
 import java.util.List;
 
 public class OrdonnanceServiceImpl implements OrdonnanceService {
@@ -31,6 +34,8 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
 
     public static final String MESSAGE_ORDONNANCE_EMISE =
             "Ordonnance émise : elle ne peut plus être modifiée.";
+    public static final String MESSAGE_MEDICAMENT_INACTIF =
+            "Médicament inactif : il ne peut pas être prescrit.";
 
     @Override
     public Ordonnance creerOrdonnance(
@@ -40,6 +45,7 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
 
         valider(ordonnance, medicaments);
         ordonnance.setStatut(StatutOrdonnance.BROUILLON);
+        ordonnance.setDateEmission(null);
 
         Ordonnance saved = ordonnanceRepository.save(ordonnance);
         enregistrerLignes(saved.getId(), medicaments);
@@ -73,7 +79,12 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
         Session.getInstance().exiger(Droit.GERER_DOCUMENTS_MEDICAUX);
 
         Ordonnance ordonnance = exigerBrouillon(id);
+        // RG-11 : une ordonnance sans ligne valide ne peut pas être émise
+        if (ligneRepository.findByOrdonnanceId(id).isEmpty()) {
+            throw new IllegalStateException("Ajoutez au moins un médicament avant d'émettre l'ordonnance");
+        }
         ordonnance.setStatut(StatutOrdonnance.EMISE);
+        ordonnance.setDateEmission(LocalDate.now());
 
         return ordonnanceRepository.update(ordonnance);
     }
@@ -123,8 +134,12 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
                 );
             }
 
-            if (medicamentRepository.findById(ligne.getMedicamentId()) == null) {
+            Medicament medicament = medicamentRepository.findById(ligne.getMedicamentId());
+            if (medicament == null) {
                 throw new IllegalArgumentException("Médicament introuvable");
+            }
+            if (Boolean.FALSE.equals(medicament.getActif())) {
+                throw new IllegalArgumentException(MESSAGE_MEDICAMENT_INACTIF);
             }
         }
     }
@@ -132,8 +147,23 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
     private void enregistrerLignes(Long ordonnanceId, List<OrdonnanceMedicament> medicaments) {
         for (OrdonnanceMedicament ligne : medicaments) {
             ligne.setOrdonnanceId(ordonnanceId);
+            // Nom figé au moment de la prescription : le document imprimé ne change plus ensuite
+            ligne.setNomMedicament(medicamentRepository.findById(ligne.getMedicamentId()).toString());
             ligneRepository.save(ligne);
         }
+    }
+
+    @Override
+    public Ordonnance rechercherOrdonnance(Long id) {
+        Session.getInstance().exiger(Droit.GERER_DOCUMENTS_MEDICAUX);
+        if (id == null) {
+            throw new IllegalArgumentException("ID obligatoire");
+        }
+        Ordonnance ordonnance = ordonnanceRepository.findById(id);
+        if (ordonnance == null) {
+            throw new IllegalArgumentException("Ordonnance introuvable");
+        }
+        return ordonnance;
     }
 
     @Override

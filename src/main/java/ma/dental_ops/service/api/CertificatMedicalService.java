@@ -12,5 +12,14 @@ public interface CertificatMedicalService {
 
     List<CertificatMedical> afficherTousLesCertificats();
 
+    /** Supprime un certificat en brouillon ; un certificat émis est refusé. */
     void supprimerCertificat(Long id);
+
+    /** Émet le certificat (date d'émission = aujourd'hui) : il ne peut plus être modifié ni supprimé. */
+    CertificatMedical emettreCertificat(Long id);
+
+    /** Durée du repos en jours, bornes comprises (du 1er au 3 = 3 jours). */
+    static int dureeEnJours(java.time.LocalDate debut, java.time.LocalDate fin) {
+        return (int) java.time.temporal.ChronoUnit.DAYS.between(debut, fin) + 1;
+    }
 }

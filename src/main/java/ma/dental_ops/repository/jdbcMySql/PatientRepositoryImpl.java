@@ -236,16 +236,6 @@ public class PatientRepositoryImpl implements PatientRepository {
     }
 
     private Patient mapPatient(ResultSet rs) throws SQLException {
-
-        Patient patient = new Patient();
-
-        patient.setId(rs.getLong("id_patient"));
-        patient.setNom(rs.getString("nom"));
-        patient.setPrenom(rs.getString("prenom"));
-        patient.setTelephone(rs.getString("telephone"));
-        patient.setEmail(rs.getString("email"));
-        patient.setArchive(rs.getBoolean("archive"));
-
-        return patient;
+        return RowMappers.patient(rs);
     }
 }

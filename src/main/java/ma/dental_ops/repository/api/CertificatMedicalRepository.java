@@ -13,4 +13,7 @@ public interface CertificatMedicalRepository {
     List<CertificatMedical> findAll();
 
     void deleteById(Long id);
+
+    /** Passe le certificat à l'état émis avec sa date d'émission. */
+    CertificatMedical marquerEmis(Long id, java.time.LocalDate dateEmission);
 }

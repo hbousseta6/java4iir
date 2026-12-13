@@ -115,12 +115,15 @@ VALUES
 -- =====================================================
 
 INSERT INTO consultation_acte
-(consultation_id, acte_id, prix_applique)
+(consultation_id, acte_id, prix_applique, dent_fdi, zone)
 VALUES
-(1, 1, 300.00),
-(1, 3, 150.00),
-(2, 4, 400.00),
-(3, 3, 150.00);
+(1, 1, 300.00, NULL, 'Bouche entière'),
+(1, 3, 150.00, NULL, NULL),
+(2, 4, 400.00, 36, NULL),
+(3, 3, 150.00, NULL, NULL);
+-- Copie du libellé de l'acte au moment de l'intervention (US-09)
+UPDATE consultation_acte ca JOIN acte a ON a.id_acte = ca.acte_id
+SET ca.libelle_acte_snapshot = a.libelle;
 -- =====================================================
 -- 11. MEDICAMENTS
 -- =====================================================
@@ -151,6 +154,9 @@ INSERT INTO ordonnance_medicament
 VALUES
     (1, 1, 10, '1 comprimé si douleur'),
     (2, 2, 14, '1 gélule matin et soir');
+-- Copie du nom du médicament au moment de la prescription (US-10)
+UPDATE ordonnance_medicament om JOIN medicament m ON m.id_medicament = om.medicament_id
+SET om.nom_medicament_snapshot = CONCAT(m.nom, COALESCE(CONCAT(' ', m.dosage), ''));
 
 -- =====================================================
 -- 14. FACTURES

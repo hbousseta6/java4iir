@@ -33,7 +33,7 @@ public class FactureDAOImpl implements FactureDAO {
         }
         List<LigneFacture> lignes = new ArrayList<>();
         try (PreparedStatement ps = cn.prepareStatement("""
-                SELECT ca.id_consultation_acte, a.libelle, ca.quantite, ca.prix_applique
+                SELECT ca.id_consultation_acte, COALESCE(ca.libelle_acte_snapshot, a.libelle), ca.quantite, ca.prix_applique
                 FROM consultation_acte ca JOIN acte a ON a.id_acte = ca.acte_id
                 WHERE ca.consultation_id = ? ORDER BY ca.id_consultation_acte FOR UPDATE
                 """)) {

@@ -17,5 +17,13 @@ public class Medicament {
     private String dosage;
     private String forme;
     private Integer stock;
+    /** US-10 / CA-25 : un médicament inactif reste dans l'historique mais n'est plus prescriptible. */
+    @Builder.Default
+    private Boolean actif = Boolean.TRUE;
+
+    @Override
+    public String toString() {
+        return dosage == null || dosage.isBlank() ? nom : nom + " " + dosage;
+    }
 }
 

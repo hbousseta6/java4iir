@@ -1,7 +1,9 @@
 
 package ma.dental_ops.ui.view;
 
+import ma.dental_ops.common.enums.StatutCertificat;
 import ma.dental_ops.domain.CertificatMedical;
+import ma.dental_ops.service.api.CertificatMedicalService;
 import ma.dental_ops.ui.controller.CertificatMedicalController;
 import ma.dental_ops.ui.view.charte.BoutonCharte;
 import ma.dental_ops.ui.view.charte.CartePanel;
@@ -81,6 +83,15 @@ public class CertificatMedicalView extends JFrame {
         txtFinRepos.setToolTipText("AAAA-MM-JJ, facultatif, pas avant le début");
         ajouterChamp(champs, gbc, 0, 2, "Début du repos", txtDebutRepos);
         ajouterChamp(champs, gbc, 1, 2, "Fin du repos", txtFinRepos);
+        // Durée calculée à partir de la période (bornes comprises)
+        java.awt.event.FocusAdapter calcul = new java.awt.event.FocusAdapter() {
+            @Override
+            public void focusLost(java.awt.event.FocusEvent e) {
+                calculerDuree();
+            }
+        };
+        txtDebutRepos.addFocusListener(calcul);
+        txtFinRepos.addFocusListener(calcul);
 
         gbc.gridx = 0;
         gbc.gridy = 3;
@@ -120,7 +131,7 @@ public class CertificatMedicalView extends JFrame {
 
         model = new DefaultTableModel(
                 new String[]{"ID", "Consultation", "Date", "Motif",
-                        "Durée repos", "Début repos", "Fin repos", "Observations"}, 0) {
+                        "Durée repos", "Début repos", "Fin repos", "Statut", "Émis le"}, 0) {
 
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -139,10 +150,18 @@ public class CertificatMedicalView extends JFrame {
         BoutonCharte btnActualiser = Charte.boutonSecondaire("Actualiser", null);
         btnActualiser.addActionListener(e -> chargerCertificats());
 
+        BoutonCharte btnImprimer = Charte.boutonSecondaire("Aperçu / Imprimer", IconeCharte.Type.DOCUMENT);
+        btnImprimer.addActionListener(e -> imprimerCertificat(table));
+
+        BoutonCharte btnEmettre = Charte.boutonPrincipal("Émettre", null);
+        btnEmettre.addActionListener(e -> emettreCertificat(table));
+
         JPanel actionsTableau = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         actionsTableau.setOpaque(false);
         actionsTableau.add(btnActualiser);
         actionsTableau.add(btnSupprimer);
+        actionsTableau.add(btnImprimer);
+        actionsTableau.add(btnEmettre);
 
         tableauPanel.add(actionsTableau, BorderLayout.SOUTH);
 
@@ -228,13 +247,63 @@ public class CertificatMedicalView extends JFrame {
                         certificat.getDureeRepos(),
                         certificat.getDateDebut(),
                         certificat.getDateFin(),
-                        certificat.getObservations()
+                        certificat.getStatut() == StatutCertificat.EMIS ? "Émis" : "Brouillon",
+                        Charte.date(certificat.getDateEmission())
                 });
             }
 
         } catch (Exception e) {
             JOptionPane.showMessageDialog(this,
                     "Erreur de chargement : " + e.getMessage());
+        }
+    }
+
+    private void calculerDuree() {
+        try {
+            LocalDate debut = lireDate(txtDebutRepos);
+            LocalDate fin = lireDate(txtFinRepos);
+            if (debut != null && fin != null && !fin.isBefore(debut)) {
+                txtDuree.setText(String.valueOf(CertificatMedicalService.dureeEnJours(debut, fin)));
+            }
+        } catch (java.time.format.DateTimeParseException ignored) {
+            // date en cours de saisie : la vérification se fait à l'enregistrement
+        }
+    }
+
+    private Long idSelectionne(JTable table) {
+        int ligne = table.getSelectedRow();
+        if (ligne == -1) {
+            JOptionPane.showMessageDialog(this, "Sélectionnez un certificat.");
+            return null;
+        }
+        return Long.parseLong(model.getValueAt(ligne, 0).toString());
+    }
+
+    private void emettreCertificat(JTable table) {
+        Long id = idSelectionne(table);
+        if (id == null) return;
+        if (JOptionPane.showConfirmDialog(this,
+                "Une fois émis, le certificat ne pourra plus être modifié ni supprimé. Continuer ?",
+                "Émettre le certificat", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
+            return;
+        }
+        try {
+            controller.emettreCertificat(id);
+            chargerCertificats();
+            JOptionPane.showMessageDialog(this, "Certificat émis.");
+        } catch (RuntimeException e) {
+            JOptionPane.showMessageDialog(this, "Erreur : " + e.getMessage());
+        }
+    }
+
+    /** US-11 / CA-35 : aperçu puis impression ; une réimpression ne crée aucun certificat. */
+    private void imprimerCertificat(JTable table) {
+        Long id = idSelectionne(table);
+        if (id == null) return;
+        try {
+            controller.preparerImpression(id).apercu(this);
+        } catch (RuntimeException e) {
+            JOptionPane.showMessageDialog(this, "Erreur : " + e.getMessage());
         }
     }
 

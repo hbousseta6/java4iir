@@ -174,6 +174,7 @@ CREATE TABLE IF NOT EXISTS acte (
     description TEXT,
     prix DECIMAL(10,2) NOT NULL,
     duree_minutes INT,
+    actif BOOLEAN NOT NULL DEFAULT TRUE,
     CONSTRAINT chk_acte_prix CHECK (prix >= 0),
     CONSTRAINT chk_acte_duree CHECK (duree_minutes IS NULL OR duree_minutes > 0)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -186,8 +187,11 @@ CREATE TABLE IF NOT EXISTS consultation_acte (
                                                  id_consultation_acte BIGINT AUTO_INCREMENT PRIMARY KEY,
                                                  consultation_id BIGINT NOT NULL,
                                                  acte_id BIGINT NOT NULL,
+                                                 libelle_acte_snapshot VARCHAR(150),
                                                  quantite INT NOT NULL DEFAULT 1,
                                                  prix_applique DECIMAL(10,2) NOT NULL,
+                                                 dent_fdi TINYINT NULL,
+                                                 zone VARCHAR(50) NULL,
     CONSTRAINT fk_ca_consultation
     FOREIGN KEY (consultation_id)
     REFERENCES consultation(id_consultation),
@@ -196,7 +200,9 @@ CREATE TABLE IF NOT EXISTS consultation_acte (
     REFERENCES acte(id_acte),
     CONSTRAINT chk_ca_quantite CHECK (quantite > 0),
     CONSTRAINT chk_ca_prix CHECK (prix_applique >= 0),
-    UNIQUE KEY uk_consultation_acte (consultation_id, acte_id)
+    CONSTRAINT chk_ca_dent_fdi CHECK (dent_fdi IS NULL OR dent_fdi BETWEEN 11 AND 85),
+    CONSTRAINT chk_ca_dent_ou_zone CHECK (dent_fdi IS NULL OR zone IS NULL),
+    INDEX idx_ca_consultation (consultation_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- =====================================================
@@ -210,6 +216,7 @@ CREATE TABLE IF NOT EXISTS medicament (
     dosage VARCHAR(100),
     forme VARCHAR(100),
     stock INT NOT NULL DEFAULT 0,
+    actif BOOLEAN NOT NULL DEFAULT TRUE,
     CONSTRAINT chk_medicament_stock CHECK (stock >= 0)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -222,6 +229,8 @@ CREATE TABLE IF NOT EXISTS ordonnance (
                                           consultation_id BIGINT NOT NULL,
                                           date_ordonnance DATE NOT NULL,
                                           instructions TEXT,
+                                          statut ENUM('BROUILLON', 'EMISE') NOT NULL DEFAULT 'BROUILLON',
+                                          date_emission DATE NULL,
                                           CONSTRAINT fk_ordonnance_consultation
                                           FOREIGN KEY (consultation_id)
     REFERENCES consultation(id_consultation)
@@ -238,6 +247,7 @@ CREATE TABLE IF NOT EXISTS ordonnance_medicament (
                                                      posologie VARCHAR(255) NOT NULL,
     duree VARCHAR(100),
     quantite INT NOT NULL,
+    nom_medicament_snapshot VARCHAR(255),
     CONSTRAINT fk_om_ordonnance
     FOREIGN KEY (ordonnance_id)
     REFERENCES ordonnance(id_ordonnance),
@@ -465,9 +475,14 @@ CREATE TABLE IF NOT EXISTS certificat_medical (
     motif TEXT NOT NULL,
     duree_repos INT,
     observations TEXT,
+    date_debut DATE,
+    date_fin DATE,
+    statut ENUM('BROUILLON', 'EMIS') NOT NULL DEFAULT 'BROUILLON',
+    date_emission DATE NULL,
     CONSTRAINT fk_certificat_consultation FOREIGN KEY (consultation_id)
         REFERENCES consultation(id_consultation),
-    CONSTRAINT chk_certificat_repos CHECK (duree_repos IS NULL OR duree_repos >= 0)
+    CONSTRAINT chk_certificat_repos CHECK (duree_repos IS NULL OR duree_repos >= 0),
+    CONSTRAINT chk_certificat_periode CHECK (date_debut IS NULL OR date_fin IS NULL OR date_fin >= date_debut)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- US-04 / CA-16 : indisponibilités du médecin (début inclus, fin exclue).
