@@ -106,6 +106,20 @@ Pour utiliser un fichier place ailleurs :
 java -Ddentalsoft.config=C:\chemin\application.properties -jar DentalSoft.jar
 ```
 
+## Versions des migrations
+
+Les versions de `database/migrations` sont uniques. La migration du cabinet,
+anciennement `V5__cabinet.sql`, devient `V8__cabinet.sql` ; son contenu SQL est
+inchangé. Les migrations consultations (V5), facturation (V6) et modules Houda
+(V7) conservent leurs numéros et leur ordre.
+
+Sur une base existante, exécuter uniquement les migrations manquantes, dans
+l'ordre numérique. Si l'ancienne migration du cabinet a déjà été appliquée,
+le renommage ne nécessite aucune réexécution. Les nouvelles installations
+utilisent directement `src/main/resources/sql/schema.sql`, puis `seed.sql`.
+`database/schema.sql` conserve le nom de base `dental_ops_test`, avec les mêmes
+définitions de tables que le schéma utilisé par Docker.
+
 ## Depannage
 ### Consultations médicales (US-08)
 
