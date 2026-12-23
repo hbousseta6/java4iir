@@ -6,7 +6,7 @@ import ma.dental_ops.common.security.Session;
 import ma.dental_ops.domain.Facture;
 import ma.dental_ops.domain.LigneFacture;
 import ma.dental_ops.dto.ConsultationFacturable;
-import ma.dental_ops.service.api.FacturationService;
+import ma.dental_ops.ui.controller.FactureController;
 import ma.dental_ops.ui.view.component.RoundedButton;
 import ma.dental_ops.ui.view.component.RoundedPanel;
 import ma.dental_ops.ui.view.icon.ToothIcon;
@@ -28,7 +28,7 @@ import java.util.function.Consumer;
 public final class FactureView extends JFrame {
     private static final Color SOFT_TEAL = new Color(234, 246, 246);
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-    private final FacturationService service;
+    private final FactureController controller;
     private final JComboBox<ConsultationFacturable> consultations = new JComboBox<>();
     private final JComboBox<Facture> factures = new JComboBox<>();
     private final JLabel numero = texte("Aucune facture sélectionnée", Theme.FONT_TITLE.deriveFont(23f), Theme.TEAL_DARK);
@@ -55,9 +55,9 @@ public final class FactureView extends JFrame {
     private boolean busy;
     private boolean remplissage;
 
-    public FactureView(FacturationService service) {
+    public FactureView(FactureController controller) {
         Session.getInstance().exiger(Droit.CONSULTER_FINANCES);
-        this.service = Objects.requireNonNull(service);
+        this.controller = Objects.requireNonNull(controller);
         setTitle("DentalSoft — Facturation");
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setMinimumSize(new Dimension(1000, 740));
@@ -67,24 +67,24 @@ public final class FactureView extends JFrame {
         actualiser.addActionListener(e -> charger(courante == null ? null : courante.id()));
         generer.addActionListener(e -> {
             ConsultationFacturable c = (ConsultationFacturable) consultations.getSelectedItem();
-            if (c != null) executer(() -> service.generer(c.id()), f -> charger(f.id()));
+            if (c != null) executer(() -> controller.generer(c.id()), f -> charger(f.id()));
         });
         factures.addActionListener(e -> {
             if (!busy && !remplissage && factures.getSelectedItem() instanceof Facture f) {
-                executer(() -> service.consulter(f.id()), this::afficher);
+                executer(() -> controller.consulter(f.id()), this::afficher);
             }
         });
         valider.addActionListener(e -> {
             if (courante == null) return;
             Long id = courante.id();
-            executer(() -> service.valider(id), f -> charger(f.id()));
+            executer(() -> controller.valider(id), f -> charger(f.id()));
         });
         annuler.addActionListener(e -> {
             if (courante == null) return;
             String raison = JOptionPane.showInputDialog(this, "Motif d'annulation (obligatoire)");
             if (raison != null) {
                 Long id = courante.id();
-                executer(() -> service.annuler(id, raison), f -> charger(f.id()));
+                executer(() -> controller.annuler(id, raison), f -> charger(f.id()));
             }
         });
         previsualiser.addActionListener(e -> document(false));
@@ -337,7 +337,7 @@ public final class FactureView extends JFrame {
     private record Donnees(List<Facture> factures, List<ConsultationFacturable> consultations) { }
 
     private void charger(Long selectionId) {
-        executer(() -> new Donnees(service.lister(), service.consultationsValidees()), donnees -> {
+        executer(() -> new Donnees(controller.lister(), controller.consultationsValidees()), donnees -> {
             remplissage = true;
             try {
                 factures.removeAllItems();
@@ -394,7 +394,7 @@ public final class FactureView extends JFrame {
     private void document(boolean impression) {
         if (courante == null) return;
         Long id = courante.id();
-        executer(() -> service.consulter(id), facture -> {
+        executer(() -> controller.consulter(id), facture -> {
             afficher(facture);
             FactureDocument document = new FactureDocument(facture);
             if (impression) imprimer(document);

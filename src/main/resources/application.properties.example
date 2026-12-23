@@ -39,6 +39,7 @@ service.indisponibiliteValidator=ma.dental_ops.service.implementation.Indisponib
 service.agenda=ma.dental_ops.service.implementation.AgendaServiceImpl
 
 # Controleurs
+controller.facture=ma.dental_ops.ui.controller.FactureController
 controller.login=ma.dental_ops.ui.controller.LoginController
 controller.patient=ma.dental_ops.ui.controller.PatientController
 controller.utilisateur=ma.dental_ops.ui.controller.UtilisateurController

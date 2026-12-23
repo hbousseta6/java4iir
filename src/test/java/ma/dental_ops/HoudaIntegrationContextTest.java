@@ -17,7 +17,7 @@ public class HoudaIntegrationContextTest extends TestCase {
         Class<?>[] contrats = { LoginController.class, PatientController.class,
             DashboardController.class, UtilisateurController.class,
             GestionComptesController.class, ConsultationService.class,
-            FacturationService.class, CaisseService.class, RendezVousService.class,
+            FacturationService.class, FactureController.class, CaisseService.class, RendezVousService.class,
             FactureDAO.class, FactureRepository.class, ActeController.class,
             OrdonnanceController.class, CertificatMedicalController.class };
         for (Class<?> contrat : contrats) assertNotNull(c.getBean(contrat));
