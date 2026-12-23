@@ -1,0 +1,26 @@
+name: dentalsoft-demo
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: dentalsoft_demo_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DENTALSOFT_DEMO_ROOT_PASSWORD:?Executer scripts/preparer-demo.ps1}
+      MYSQL_DATABASE: dental_ops_db
+    ports:
+      - "127.0.0.1:${DENTALSOFT_DEMO_PORT:-3309}:3306"
+    volumes:
+      - demo_mysql_data:/var/lib/mysql
+      - ./src/main/resources/sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./src/main/resources/sql/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+      - ./database/demo/catalogue_e2e.sql:/docker-entrypoint-initdb.d/03-catalogue-e2e.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", 'MYSQL_PWD="$${MYSQL_ROOT_PASSWORD}" mysqladmin ping -h 127.0.0.1 -uroot --silent']
+      interval: 5s
+      timeout: 5s
+      start_period: 30s
+      retries: 30
+
+volumes:
+  demo_mysql_data:
