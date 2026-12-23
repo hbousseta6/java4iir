@@ -289,6 +289,9 @@ public final class ApplicationContext {
                 "ma.dental_ops.ui.controller.AntecedentController",
                 new Class<?>[]{AntecedentMedicalService.class, PatientService.class},
                 getBean(AntecedentMedicalService.class), getBean(PatientService.class)));
+        register(FactureController.class, createOuDefaut("controller.facture", FactureController.class,
+                "ma.dental_ops.ui.controller.FactureController",
+                new Class<?>[]{FacturationService.class}, getBean(FacturationService.class)));
         register(LoginController.class, createOuDefaut("controller.login", LoginController.class,
                 "ma.dental_ops.ui.controller.LoginController",
                 new Class<?>[]{AuthService.class, LoginFormValidator.class}, getBean(AuthService.class), getBean(LoginFormValidator.class)));

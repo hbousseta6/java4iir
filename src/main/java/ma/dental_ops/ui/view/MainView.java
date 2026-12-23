@@ -15,7 +15,7 @@ import ma.dental_ops.service.api.CaisseService;
 import ma.dental_ops.service.api.ChargeService;
 import ma.dental_ops.service.api.ConsultationService;
 import ma.dental_ops.service.api.DashboardService;
-import ma.dental_ops.service.api.FacturationService;
+import ma.dental_ops.ui.controller.FactureController;
 import ma.dental_ops.service.api.FileAttenteService;
 import ma.dental_ops.service.api.PatientService;
 import ma.dental_ops.service.api.RendezVousService;
@@ -670,7 +670,7 @@ public class MainView extends JFrame {
 
         if (session.peut(Droit.CONSULTER_FINANCES)) {
             try {
-                List<Facture> factures = context.getBean(FacturationService.class).lister();
+                List<Facture> factures = context.getBean(FactureController.class).lister();
                 d.facturesImpayees = factures.stream().filter(f -> f.statut() == StatutFacture.VALIDEE).count();
                 d.facturesBrouillon = factures.stream().filter(f -> f.statut() == StatutFacture.EN_ATTENTE).count();
             } catch (RuntimeException e) {
@@ -1035,7 +1035,7 @@ public class MainView extends JFrame {
     }
 
     private void ouvrirFacturation() {
-        afficher("Factures", () -> new FactureView(context.getBean(FacturationService.class)));
+        afficher("Factures", () -> new FactureView(context.getBean(FactureController.class)));
     }
 
     private void ouvrirCaisse() {
