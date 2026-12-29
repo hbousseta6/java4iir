@@ -2,6 +2,7 @@ package ma.dental_ops.ui.view.agenda;
 
 import ma.dental_ops.dto.RendezVousDuJour;
 import ma.dental_ops.dto.agenda.IndisponibiliteDto;
+import ma.dental_ops.ui.langue.Traducteur;
 import ma.dental_ops.ui.view.charte.Charte;
 
 import javax.swing.*;
@@ -79,7 +80,8 @@ class PlanningMois extends JPanel {
 
         g2.setFont(Charte.PETIT_GRAS);
         for (int c = 0; c < 7; c++) {
-            String nom = StylesAgenda.majuscule(DayOfWeek.of(c + 1).getDisplayName(TextStyle.FULL, StylesAgenda.FR));
+            String nom = Traducteur.t(StylesAgenda.majuscule(
+                    DayOfWeek.of(c + 1).getDisplayName(TextStyle.FULL, StylesAgenda.FR)));
             FontMetrics fm = g2.getFontMetrics();
             g2.setColor(Charte.PETROLE);
             g2.drawString(nom, (int) (c * lc + (lc - fm.stringWidth(nom)) / 2), 23);
@@ -113,7 +115,7 @@ class PlanningMois extends JPanel {
                 if (indisponible(jour)) {
                     g2.setFont(Charte.PETIT);
                     g2.setColor(Charte.TEXTE_SECONDAIRE);
-                    g2.drawString("Indisponible", x + 38, y + 23);
+                    g2.drawString(Traducteur.t("Indisponible"), x + 38, y + 23);
                 }
                 List<RendezVousDuJour> liste = rendezVous.getOrDefault(jour, List.of());
                 g2.setFont(Charte.PETIT);
@@ -133,7 +135,7 @@ class PlanningMois extends JPanel {
                 if (liste.size() > MAX_LIGNES) {
                     g2.setColor(Charte.TURQUOISE);
                     int reste = liste.size() - MAX_LIGNES;
-                    g2.drawString("+ " + reste + (reste > 1 ? " autres" : " autre"), x + 20, y + 38 + MAX_LIGNES * 18);
+                    g2.drawString(Traducteur.t("+ " + reste + (reste > 1 ? " autres" : " autre")), x + 20, y + 38 + MAX_LIGNES * 18);
                 }
             }
         }

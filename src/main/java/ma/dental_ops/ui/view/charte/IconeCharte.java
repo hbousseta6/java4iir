@@ -14,7 +14,7 @@ public class IconeCharte implements Icon {
     public enum Type { CALENDRIER, UTILISATEURS, PLUS, CRAYON, CLE, ALIMENTATION, REGLAGES, RECHERCHE, CHEVRON_GAUCHE, CHEVRON_DROITE, CORBEILLE, BATIMENT, HORLOGE,
         MAISON, DENT, DOCUMENT, PRESSE_PAPIERS, LISTE, FACTURE, PORTEFEUILLE, GRAPHIQUE, TENDANCE, UTILISATEUR, LIVRE,
         FLECHE_DROITE, FLECHE_HAUT, FLECHE_BAS, CHEVRON_BAS,
-        CURSEURS, INFO, ENVELOPPE, TELEPHONE, COMPTES }
+        CURSEURS, INFO, ENVELOPPE, TELEPHONE, COMPTES, GLOBE }
 
     private final Type type;
     private final int taille;
@@ -283,6 +283,11 @@ public class IconeCharte implements Icon {
             case TELEPHONE -> {
                 g2.draw(new RoundRectangle2D.Double(7, 2.5, 10, 19, 3, 3));
                 g2.drawLine(11, 18, 13, 18);
+            }
+            case GLOBE -> {
+                g2.draw(new Ellipse2D.Double(3, 3, 18, 18));
+                g2.draw(new Ellipse2D.Double(8, 3, 8, 18));
+                g2.drawLine(3, 12, 21, 12);
             }
             case HORLOGE -> {
                 g2.draw(new Ellipse2D.Double(3, 3, 18, 18));

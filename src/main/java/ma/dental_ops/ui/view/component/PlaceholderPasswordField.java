@@ -1,5 +1,6 @@
 package ma.dental_ops.ui.view.component;
 
+import ma.dental_ops.ui.langue.Traducteur;
 import ma.dental_ops.ui.view.Theme;
 
 import javax.swing.JPasswordField;
@@ -24,7 +25,7 @@ public class PlaceholderPasswordField extends JPasswordField {
             g2.setColor(Theme.TEXT_PLACEHOLDER);
             g2.setFont(getFont());
             int textY = (getHeight() + g2.getFontMetrics().getAscent()) / 2 - 2;
-            g2.drawString(placeholder, getInsets().left, textY);
+            g2.drawString(Traducteur.t(placeholder), getInsets().left, textY);
             g2.dispose();
         }
     }

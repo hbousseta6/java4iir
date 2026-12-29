@@ -1,6 +1,7 @@
 package ma.dental_ops.ui.view.application;
 
 import ma.dental_ops.config.PreferencesUtilisateur;
+import ma.dental_ops.ui.langue.Langue;
 import ma.dental_ops.ui.view.charte.BoutonCharte;
 import ma.dental_ops.ui.view.charte.CartePanel;
 import ma.dental_ops.ui.view.charte.Charte;
@@ -21,6 +22,7 @@ import java.util.function.Consumer;
 public class ParametresView extends JFrame {
 
     private final Map<ThemeApp, JRadioButton> themes = new EnumMap<>(ThemeApp.class);
+    private final Map<Langue, JRadioButton> langues = new EnumMap<>(Langue.class);
     private final JComboBox<String> ecran = new JComboBox<>();
     private final JCheckBox confirmation = new JCheckBox("Demander une confirmation avant de se déconnecter");
     private final JLabel message = PageApplication.texte(" ");
@@ -59,6 +61,8 @@ public class ParametresView extends JFrame {
         page.add(Box.createVerticalStrut(10));
         page.add(PageApplication.aGauche(carteTheme()));
         page.add(Box.createVerticalStrut(20));
+        page.add(PageApplication.aGauche(carteLangue()));
+        page.add(Box.createVerticalStrut(20));
         page.add(PageApplication.aGauche(carteDemarrage()));
         page.add(Box.createVerticalStrut(20));
         page.add(PageApplication.aGauche(carteDeconnexion()));
@@ -77,11 +81,7 @@ public class ParametresView extends JFrame {
         choix.setOpaque(false);
         ButtonGroup groupe = new ButtonGroup();
         for (ThemeApp t : ThemeApp.values()) {
-            JRadioButton bouton = new JRadioButton(t.libelle());
-            bouton.setFont(Charte.TEXTE_GRAS);
-            bouton.setForeground(Charte.TEXTE);
-            bouton.setOpaque(false);
-            groupe.add(bouton);
+            JRadioButton bouton = choix(t.libelle(), groupe);
             themes.put(t, bouton);
 
             Apercu apercu = new Apercu(t);
@@ -99,6 +99,33 @@ public class ParametresView extends JFrame {
         }
         carte.add(choix, BorderLayout.CENTER);
         return carte;
+    }
+
+    private JComponent carteLangue() {
+        CartePanel carte = Charte.carte(22);
+        carte.setLayout(new BorderLayout(0, 14));
+        carte.add(PageApplication.titreCarte(IconeCharte.Type.GLOBE, "Langue"), BorderLayout.NORTH);
+        JPanel ligne = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        ligne.setOpaque(false);
+        ButtonGroup groupe = new ButtonGroup();
+        for (Langue l : Langue.values()) {
+            JRadioButton bouton = choix(l.libelle(), groupe);
+            langues.put(l, bouton);
+            ligne.add(bouton);
+            ligne.add(Box.createHorizontalStrut(28));
+        }
+        carte.add(ligne, BorderLayout.CENTER);
+        carte.add(PageApplication.texte("Les documents imprimés restent en français."), BorderLayout.SOUTH);
+        return carte;
+    }
+
+    private static JRadioButton choix(String libelle, ButtonGroup groupe) {
+        JRadioButton bouton = new JRadioButton(libelle);
+        bouton.setFont(Charte.TEXTE_GRAS);
+        bouton.setForeground(Charte.TEXTE);
+        bouton.setOpaque(false);
+        groupe.add(bouton);
+        return bouton;
     }
 
     private JComponent carteDemarrage() {
@@ -129,16 +156,22 @@ public class ParametresView extends JFrame {
 
     private void afficher(PreferencesUtilisateur p) {
         themes.get(p.theme()).setSelected(true);
+        langues.get(p.langue()).setSelected(true);
         ecran.setSelectedIndex(0);
         ecran.setSelectedItem(p.ecranDemarrage()); // sans effet si l'écran n'est plus accessible
         confirmation.setSelected(p.confirmerDeconnexion());
     }
 
     private PreferencesUtilisateur saisie() {
-        ThemeApp theme = themes.entrySet().stream().filter(e -> e.getValue().isSelected())
-                .map(Map.Entry::getKey).findFirst().orElse(ThemeApp.TURQUOISE);
-        String choisi = ecran.getSelectedIndex() <= 0 ? "" : (String) ecran.getSelectedItem();
-        return new PreferencesUtilisateur(theme, choisi, confirmation.isSelected());
+        ThemeApp theme = choisi(themes, ThemeApp.TURQUOISE);
+        Langue langue = choisi(langues, Langue.FRANCAIS);
+        String demarrage = ecran.getSelectedIndex() <= 0 ? "" : (String) ecran.getSelectedItem();
+        return new PreferencesUtilisateur(theme, langue, demarrage, confirmation.isSelected());
+    }
+
+    private static <T> T choisi(Map<T, JRadioButton> boutons, T defaut) {
+        return boutons.entrySet().stream().filter(e -> e.getValue().isSelected())
+                .map(Map.Entry::getKey).findFirst().orElse(defaut);
     }
 
     /** Message affiché en haut de l'écran. */
