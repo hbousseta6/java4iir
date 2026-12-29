@@ -2,6 +2,7 @@ package ma.dental_ops.ui.view;
 
 import ma.dental_ops.common.enums.ModePaiement;
 import ma.dental_ops.dto.PaiementDTO;
+import ma.dental_ops.ui.view.charte.Marque;
 
 import javax.swing.*;
 import java.awt.*;
@@ -44,8 +45,7 @@ public record RecuDocument(PaiementDTO paiement, BigDecimal totalFacture, BigDec
             g.fillRect(0, 0, largeur, 360);
             g.setColor(Color.BLACK);
 
-            g.setFont(new Font("SansSerif", Font.BOLD, 20));
-            g.drawString("DentalSoft", 0, 24);
+            Marque.horizontal(24, false).dessiner(g, 0, 4);
             g.setFont(new Font("SansSerif", Font.BOLD, 14));
             g.drawString("Reçu de paiement " + numero(), 0, 50);
             g.drawLine(0, 62, largeur, 62);

@@ -16,8 +16,14 @@ final class StylesAgenda {
     static final DateTimeFormatter MOIS_ANNEE = DateTimeFormatter.ofPattern("MMMM yyyy", FR);
     static final DateTimeFormatter JOUR_LONG = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", FR);
 
-    static final Color GRIS_INDISPO = new Color(0xE8EDEF);
-    static final Color HACHURES = new Color(0xC9D3D7);
+    /** Fond d'une indisponibilité, selon le thème. */
+    static Color grisIndispo() {
+        return Charte.theme().estSombre() ? Charte.GRIS_CLAIR : new Color(0xE8EDEF);
+    }
+
+    static Color hachures() {
+        return Charte.theme().estSombre() ? Charte.BORDURE : new Color(0xC9D3D7);
+    }
 
     private StylesAgenda() {
     }

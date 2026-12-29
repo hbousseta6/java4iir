@@ -1,5 +1,6 @@
 package ma.dental_ops.ui.view;
 
+import ma.dental_ops.ui.view.charte.Marque;
 import ma.dental_ops.ui.view.component.InputField;
 import ma.dental_ops.ui.view.component.LinkLabel;
 import ma.dental_ops.ui.view.component.RoundedButton;
@@ -8,7 +9,6 @@ import ma.dental_ops.ui.view.component.TealCheckBox;
 import ma.dental_ops.ui.view.icon.ArrowIcon;
 import ma.dental_ops.ui.view.icon.LockIcon;
 import ma.dental_ops.ui.view.icon.MailIcon;
-import ma.dental_ops.ui.view.icon.ToothIcon;
 
 import javax.swing.Box;
 import javax.swing.JFrame;
@@ -25,7 +25,7 @@ import java.awt.Insets;
 
 /**
  * Ecran E-07 : Connexion (US-01 / T12). Reproduit la maquette DentalSoft
- * (carte blanche centree, logo dent, champs email/mot de passe, case
+ * (carte blanche centree, logo de la marque, champs email/mot de passe, case
  * "se souvenir de moi", lien mot de passe oublie, bouton "Se connecter").
  */
 public class LoginView extends JFrame {
@@ -43,29 +43,23 @@ public class LoginView extends JFrame {
     private int rowIndex = 0;
 
     public LoginView() {
-        super("DentalSoft - Connexion");
+        super(Marque.titre("Connexion"));
+        setIconImages(Marque.iconesFenetre());
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setSize(1200, 800);
         setMinimumSize(new Dimension(820, 680));
         setLocationRelativeTo(null);
 
-        LoginBackgroundPanel background = new LoginBackgroundPanel();
+        LoginBackgroundPanel background = new LoginBackgroundPanel(true);
         background.setLayout(new GridBagLayout());
         setContentPane(background);
 
         ShadowCardPanel card = new ShadowCardPanel(CARD_WIDTH, CARD_RADIUS);
         card.setLayout(new GridBagLayout());
 
-        JLabel toothIcon = new JLabel(new ToothIcon(62, 72, Theme.TEAL_ICON));
-        toothIcon.setHorizontalAlignment(SwingConstants.CENTER);
-
-        JLabel title = new JLabel("DentalSoft", SwingConstants.CENTER);
-        title.setFont(Theme.FONT_TITLE);
-        title.setForeground(Theme.TEAL_DARK);
-
-        JLabel subtitle = new JLabel("Gestion de cabinet dentaire", SwingConstants.CENTER);
-        subtitle.setFont(Theme.FONT_SUBTITLE);
-        subtitle.setForeground(Theme.TEXT_SUBTITLE);
+        // Symbole, nom et slogan
+        JLabel logo = new JLabel(Marque.verticalSlogan(162, false), SwingConstants.CENTER);
+        logo.getAccessibleContext().setAccessibleName(Marque.NOM + ". " + Marque.SLOGAN);
 
         JLabel emailLabel = sectionLabel("Identifiant ou adresse e-mail");
         emailField = new InputField(new MailIcon(18, Theme.TEXT_MUTED), "identifiant ou votre@exemple.com", false);
@@ -101,9 +95,7 @@ public class LoginView extends JFrame {
         footer.setFont(Theme.FONT_FOOTER);
         footer.setForeground(Theme.TEXT_MUTED);
 
-        addRow(card, toothIcon, 0);
-        addRow(card, title, 12);
-        addRow(card, subtitle, 2);
+        addRow(card, logo, 0);
         addRow(card, emailLabel, 28);
         addRow(card, emailField, 8);
         addRow(card, passwordLabel, 18);

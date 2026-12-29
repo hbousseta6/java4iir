@@ -28,7 +28,8 @@ CREATE TABLE IF NOT EXISTS utilisateur (
     mot_de_passe VARCHAR(255) NOT NULL,
     statut_utilisateur ENUM(
                                'SECRETAIRE',
-                               'MEDECIN'
+                               'MEDECIN',
+                               'ADMINISTRATEUR'
                            ) NOT NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

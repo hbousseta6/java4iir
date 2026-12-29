@@ -5,6 +5,8 @@ import ma.dental_ops.common.enums.StatutFacture;
 import ma.dental_ops.common.enums.StatutUtilisateur;
 import ma.dental_ops.common.security.Session;
 import ma.dental_ops.config.ApplicationContext;
+import ma.dental_ops.config.PreferencesUtilisateur;
+import ma.dental_ops.config.ThemeConfig;
 import ma.dental_ops.domain.Facture;
 import ma.dental_ops.domain.Utilisateur;
 import ma.dental_ops.dto.CaisseJourDTO;
@@ -38,10 +40,14 @@ import ma.dental_ops.ui.controller.RendezVousController;
 import ma.dental_ops.ui.controller.UtilisateurController;
 import ma.dental_ops.ui.view.accueil.GraphiqueActivite;
 import ma.dental_ops.ui.view.agenda.AgendaView;
+import ma.dental_ops.ui.view.application.AProposView;
+import ma.dental_ops.ui.view.application.ContactView;
+import ma.dental_ops.ui.view.application.ParametresView;
 import ma.dental_ops.ui.view.charte.Badge;
 import ma.dental_ops.ui.view.charte.CartePanel;
 import ma.dental_ops.ui.view.charte.Charte;
 import ma.dental_ops.ui.view.charte.IconeCharte;
+import ma.dental_ops.ui.view.charte.Marque;
 import ma.dental_ops.ui.view.comptes.ComptesView;
 
 import javax.swing.*;
@@ -73,7 +79,7 @@ public class MainView extends JFrame {
     private static final Locale FR = Locale.FRENCH;
     private static final DateTimeFormatter FORMAT_JOUR = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", FR);
     private static final DateTimeFormatter FORMAT_HEURE = DateTimeFormatter.ofPattern("HH:mm");
-    private static final int LARGEUR_MENU = 250;
+    private static final int LARGEUR_MENU = 260;
 
     private Utilisateur utilisateurConnecte;
     private final Runnable onLogout;
@@ -95,12 +101,15 @@ public class MainView extends JFrame {
     private final JPanel listeAgenda = colonne();
     private final JPanel listeFile = colonne();
     private final GraphiqueActivite graphique = new GraphiqueActivite();
+    private final JLabel lblBonjour = new JLabel();
     private final JLabel lblDate = new JLabel();
     private final JLabel lblHeure = new JLabel();
     private SwingWorker<DonneesAccueil, Void> chargement;
 
     // ----- zone centrale : tableau de bord ou écran ouvert depuis le menu -----
     private static final String LIBELLE_ACCUEIL = "Tableau de bord";
+    private static final String LIBELLE_PROFIL = "Mon profil";
+    private static final String LIBELLE_PARAMETRES = "Paramètres";
     private static final String CARTE_ACCUEIL = "accueil";
     private static final String CARTE_ECRAN = "ecran";
     private final CardLayout cartes = new CardLayout();
@@ -121,14 +130,11 @@ public class MainView extends JFrame {
         this.utilisateurConnecte = utilisateurConnecte;
         this.onLogout = onLogout;
         this.context = ApplicationContext.getInstance();
-        setTitle("DentalSoft - Tableau de bord");
+        setTitle(Marque.titre("Tableau de bord"));
         setDefaultCloseOperation(onLogout != null ? JFrame.DISPOSE_ON_CLOSE : JFrame.EXIT_ON_CLOSE);
         setMinimumSize(new Dimension(1080, 640));
         Charte.tailleInitiale(this, 1366, 820);
-        java.net.URL logo = MainView.class.getResource("/images/logo-dentalsoft.png");
-        if (logo != null) {
-            setIconImage(new ImageIcon(logo).getImage());
-        }
+        setIconImages(Marque.iconesFenetre());
 
         initialiserMenus();
         initialiserInterface();
@@ -215,13 +221,21 @@ public class MainView extends JFrame {
             cabinet.ajouter("Statistiques d'activité", IconeCharte.Type.TENDANCE, this::ouvrirStatistiques);
         }
         if (peutOuvrirProfil()) {
-            cabinet.ajouter("Mon profil", IconeCharte.Type.UTILISATEUR, this::ouvrirProfil);
+            cabinet.ajouter(LIBELLE_PROFIL, IconeCharte.Type.UTILISATEUR, this::ouvrirProfil);
         }
         if (session.peut(Droit.GERER_UTILISATEURS)) {
-            cabinet.ajouter("Comptes et paramètres", IconeCharte.Type.REGLAGES, this::ouvrirComptes);
+            cabinet.ajouter("Comptes et paramètres", IconeCharte.Type.COMPTES, this::ouvrirComptes);
         }
 
-        for (Section s : List.of(accueil, medical, finances, cabinet)) {
+        Section application = new Section("Application");
+        if (utilisateurConnecte != null) {
+            application.ajouter(LIBELLE_PARAMETRES, IconeCharte.Type.CURSEURS, () -> ouvrirParametres(null));
+        }
+        application.ajouter("Contact", IconeCharte.Type.ENVELOPPE, () -> afficher("Contact",
+                () -> new ContactView(context.getBean(GestionComptesController.class).getParametresCabinet())));
+        application.ajouter("À propos", IconeCharte.Type.INFO, () -> afficher("À propos", AProposView::new));
+
+        for (Section s : List.of(accueil, medical, finances, cabinet, application)) {
             if (!s.elements.isEmpty()) {
                 sections.add(s);
             }
@@ -255,16 +269,9 @@ public class MainView extends JFrame {
                 BorderFactory.createEmptyBorder(10, 22, 10, 22)));
 
         // Logo
-        JLabel logo = new JLabel();
-        java.net.URL url = MainView.class.getResource("/images/logo-dentalsoft.png");
-        if (url != null) {
-            Image image = new ImageIcon(url).getImage();
-            logo.setIcon(new ImageIcon(image.getScaledInstance(-1, 50, Image.SCALE_SMOOTH)));
-        } else {
-            logo.setText("DentalSoft");
-            logo.setFont(Charte.police(Font.BOLD, 22));
-            logo.setForeground(Charte.PETROLE);
-        }
+        JLabel logo = new JLabel(Marque.horizontal(38, Charte.theme().estSombre()));
+        logo.setHorizontalAlignment(SwingConstants.LEFT);
+        logo.setToolTipText(Marque.NOM);
         logo.setPreferredSize(new Dimension(LARGEUR_MENU - 22, 52));
         barre.add(logo, BorderLayout.WEST);
 
@@ -289,7 +296,7 @@ public class MainView extends JFrame {
         JPanel droite = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 6));
         droite.setOpaque(false);
         if (session.peut(Droit.GERER_UTILISATEURS)) {
-            droite.add(boutonIcone(IconeCharte.Type.REGLAGES, "Comptes et paramètres du cabinet", this::ouvrirComptes));
+            droite.add(boutonIcone(IconeCharte.Type.COMPTES, "Comptes et paramètres du cabinet", this::ouvrirComptes));
             JSeparator sep = new JSeparator(SwingConstants.VERTICAL);
             sep.setPreferredSize(new Dimension(1, 32));
             sep.setForeground(Charte.BORDURE);
@@ -323,9 +330,15 @@ public class MainView extends JFrame {
 
         JPopupMenu menu = new JPopupMenu();
         if (peutOuvrirProfil()) {
-            JMenuItem profil = new JMenuItem("Mon profil", new IconeCharte(IconeCharte.Type.UTILISATEUR, 16, Charte.PETROLE));
+            JMenuItem profil = new JMenuItem(LIBELLE_PROFIL, new IconeCharte(IconeCharte.Type.UTILISATEUR, 16, Charte.PETROLE));
             profil.addActionListener(e -> ouvrirProfil());
             menu.add(profil);
+        }
+        if (utilisateurConnecte != null) {
+            JMenuItem parametres = new JMenuItem(LIBELLE_PARAMETRES,
+                    new IconeCharte(IconeCharte.Type.CURSEURS, 16, Charte.PETROLE));
+            parametres.addActionListener(e -> ouvrirParametres(null));
+            menu.add(parametres);
         }
         if (onLogout != null) {
             if (menu.getComponentCount() > 0) {
@@ -447,15 +460,15 @@ public class MainView extends JFrame {
         JPanel ligne = new JPanel(new BorderLayout());
         ligne.setOpaque(false);
 
-        JLabel bonjour = new JLabel("Bonjour, " + nomSalutation());
-        bonjour.setFont(Charte.police(Font.BOLD, 28));
-        bonjour.setForeground(Charte.TEXTE);
+        lblBonjour.setText("Bonjour, " + nomSalutation());
+        lblBonjour.setFont(Charte.police(Font.BOLD, 28));
+        lblBonjour.setForeground(Charte.TEXTE);
         JLabel sous = new JLabel("Voici un aperçu de l'activité de votre cabinet aujourd'hui.");
         sous.setFont(Charte.SOUS_TITRE);
         sous.setForeground(Charte.TEXTE_SECONDAIRE);
         JPanel textes = new JPanel(new GridLayout(2, 1, 0, 4));
         textes.setOpaque(false);
-        textes.add(bonjour);
+        textes.add(lblBonjour);
         textes.add(sous);
         ligne.add(textes, BorderLayout.WEST);
 
@@ -516,7 +529,7 @@ public class MainView extends JFrame {
         JPanel legende = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
         legende.setOpaque(false);
         legende.add(puceLegende("Rendez-vous", Charte.PETROLE));
-        legende.add(puceLegende("Patients reçus", new Color(0x5CC8D0)));
+        legende.add(puceLegende("Patients reçus", Charte.SERIE_2));
 
         JPanel entete = new JPanel(new BorderLayout());
         entete.setOpaque(false);
@@ -900,7 +913,7 @@ public class MainView extends JFrame {
     private String nomAffiche() {
         Utilisateur u = utilisateur();
         if (u == null) {
-            return "DentalSoft";
+            return Marque.NOM;
         }
         String nom = civilite(u.getPrenomUtilisateur(), u.getNomUtilisateur());
         return nom.isEmpty() ? u.getLogin() : nom;
@@ -924,6 +937,7 @@ public class MainView extends JFrame {
         return switch (u.getStatutUtilisateur()) {
             case MEDECIN -> "Médecin";
             case SECRETAIRE -> "Secrétaire";
+            case ADMINISTRATEUR -> "Administrateur";
             default -> u.getStatutUtilisateur().name();
         };
     }
@@ -947,7 +961,7 @@ public class MainView extends JFrame {
     // =====================================================================
 
     private void seDeconnecter() {
-        if (!confirmerDeconnexion()) {
+        if (preferences().confirmerDeconnexion() && !confirmerDeconnexion()) {
             return;
         }
         dispose();
@@ -1035,7 +1049,8 @@ public class MainView extends JFrame {
     }
 
     private void ouvrirFacturation() {
-        afficher("Factures", () -> new FactureView(context.getBean(FactureController.class)));
+        afficher("Factures", () -> ThemeConfig.avecThemeClair(
+                () -> new FactureView(context.getBean(FactureController.class))));
     }
 
     private void ouvrirCaisse() {
@@ -1058,14 +1073,86 @@ public class MainView extends JFrame {
                 () -> new DashboardView(context.getBean(DashboardController.class), this::creerFileAttente));
     }
 
-    /** « Mon profil » reste une petite boîte de dialogue au-dessus du tableau de bord. */
     private void ouvrirProfil() {
-        new MonProfilView(this, this.utilisateurConnecte, context.getBean(UtilisateurController.class),
-                p -> this.utilisateurConnecte = p).setVisible(true);
+        afficher(LIBELLE_PROFIL, () -> new MonProfilView(utilisateurConnecte,
+                context.getBean(UtilisateurController.class), this::profilModifie));
+    }
+
+    /** Le nouveau nom apparaît tout de suite dans la barre du haut et sur le tableau de bord. */
+    private void profilModifie(Utilisateur profil) {
+        utilisateurConnecte = profil;
+        lblBonjour.setText("Bonjour, " + nomSalutation());
+        Container racine = getContentPane();
+        racine.remove(((BorderLayout) racine.getLayout()).getLayoutComponent(BorderLayout.NORTH));
+        racine.add(barreSuperieure(), BorderLayout.NORTH);
+        racine.revalidate();
+        racine.repaint();
     }
 
     private void ouvrirComptes() {
         afficher("Comptes et paramètres", () -> new ComptesView(context.getBean(GestionComptesController.class)));
+    }
+
+    // ----- préférences de l'utilisateur (écran « Paramètres ») -----
+
+    private PreferencesUtilisateur preferences() {
+        return PreferencesUtilisateur.charger(
+                utilisateurConnecte == null ? null : utilisateurConnecte.getIdUtilisateur());
+    }
+
+    /** @param message affiché en haut de l'écran, ou null */
+    private void ouvrirParametres(String message) {
+        afficher(LIBELLE_PARAMETRES, () -> {
+            ParametresView vue = new ParametresView(preferences(), ecransDemarrage(), this::enregistrerPreferences);
+            if (message != null) {
+                vue.message(message, false);
+            }
+            return vue;
+        });
+    }
+
+    /** Tableau de bord, puis les écrans du menu accessibles au rôle. */
+    private List<String> ecransDemarrage() {
+        List<String> libelles = new ArrayList<>();
+        libelles.add(LIBELLE_ACCUEIL);
+        for (Section s : sections) {
+            for (Element el : s.elements) {
+                libelles.add(el.libelle);
+            }
+        }
+        return libelles;
+    }
+
+    private void enregistrerPreferences(PreferencesUtilisateur p) {
+        p.enregistrer(utilisateurConnecte.getIdUtilisateur());
+        if (p.theme() != Charte.theme()) {
+            // Les composants gardent leurs couleurs : on recrée la fenêtre à la même place.
+            // Plus tard dans la file, pour laisser finir le clic en cours.
+            SwingUtilities.invokeLater(() -> changerTheme(p));
+        }
+    }
+
+    private void changerTheme(PreferencesUtilisateur p) {
+        ThemeConfig.appliquer(p.theme());
+        MainView nouvelle = new MainView(utilisateurConnecte, onLogout);
+        nouvelle.setBounds(getBounds());
+        nouvelle.setExtendedState(getExtendedState());
+        nouvelle.ouvrirParametres("Paramètres enregistrés.");
+        nouvelle.setVisible(true);
+        dispose();
+    }
+
+    /** Ouvre l'écran choisi dans « Paramètres » ; reste sur le tableau de bord s'il n'est pas accessible. */
+    public void ouvrirEcranDemarrage() {
+        String choisi = preferences().ecranDemarrage();
+        for (Section s : sections) {
+            for (Element el : s.elements) {
+                if (el.libelle.equals(choisi)) {
+                    el.action.run();
+                    return;
+                }
+            }
+        }
     }
 
     private void ouvrirCharges() {
@@ -1081,7 +1168,7 @@ public class MainView extends JFrame {
     private void afficherAccueil() {
         libererEcran();
         selectionnerMenu(LIBELLE_ACCUEIL);
-        setTitle("DentalSoft - Tableau de bord");
+        setTitle(Marque.titre("Tableau de bord"));
         cartes.show(zoneCentrale, CARTE_ACCUEIL);
         chargerTableauDeBord();
     }
@@ -1099,7 +1186,7 @@ public class MainView extends JFrame {
             ecran = fabrique.get();
         } catch (RuntimeException e) {
             JOptionPane.showMessageDialog(this, "Impossible d'ouvrir « " + libelle + " » : " + e.getMessage(),
-                    "DentalSoft", JOptionPane.ERROR_MESSAGE);
+                    Marque.NOM, JOptionPane.ERROR_MESSAGE);
             return;
         }
         Container contenu;
@@ -1109,6 +1196,7 @@ public class MainView extends JFrame {
             conteneur.setContentPane(new JPanel());
             if (ecran instanceof Window w) {
                 fenetre = w;
+                fenetre.setIconImages(getIconImages());   // ses boîtes de dialogue prennent la même icône
             }
         } else if (ecran instanceof Container c) {
             // Panneau simple (file d'attente) : on lui donne les marges d'un écran
@@ -1127,7 +1215,7 @@ public class MainView extends JFrame {
         zoneEcran.revalidate();
         zoneEcran.repaint();
         selectionnerMenu(libelle);
-        setTitle("DentalSoft - " + libelle);
+        setTitle(Marque.titre(libelle));
         cartes.show(zoneCentrale, CARTE_ECRAN);
     }
 
@@ -1258,7 +1346,7 @@ public class MainView extends JFrame {
         private final JLabel note = new JLabel(" ");
 
         Indicateur(String titre, IconeCharte.Type icone, Color couleur, Color fondClair) {
-            super(16, melange(fondClair), fondClair.darker());
+            super(16, melange(fondClair), Charte.fonce(fondClair));
             setLayout(new BorderLayout(0, 10));
             setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
 
@@ -1271,7 +1359,7 @@ public class MainView extends JFrame {
             pastille.add(image);
             JLabel lblTitre = new JLabel(titre);
             lblTitre.setFont(Charte.police(Font.BOLD, 13));
-            lblTitre.setForeground(couleur.darker());
+            lblTitre.setForeground(Charte.fonce(couleur));
             lblTitre.setToolTipText(titre);
             JPanel haut = new JPanel(new BorderLayout(12, 0));
             haut.setOpaque(false);
@@ -1316,9 +1404,11 @@ public class MainView extends JFrame {
             }
         }
 
-        /** Fond très clair de la carte (couleur claire mélangée au blanc). */
+        /** Fond de la carte : couleur claire mélangée au fond des cartes du thème. */
         private static Color melange(Color c) {
-            return new Color((c.getRed() + 255 * 2) / 3, (c.getGreen() + 255 * 2) / 3, (c.getBlue() + 255 * 2) / 3);
+            Color f = Charte.BLANC;
+            return new Color((c.getRed() + f.getRed() * 2) / 3, (c.getGreen() + f.getGreen() * 2) / 3,
+                    (c.getBlue() + f.getBlue() * 2) / 3);
         }
     }
 

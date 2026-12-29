@@ -2,8 +2,9 @@ package ma.dental_ops.ui.view;
 
 import ma.dental_ops.dto.EnTeteDocument;
 import ma.dental_ops.ui.view.charte.Charte;
+import ma.dental_ops.ui.view.charte.LogoSvg;
+import ma.dental_ops.ui.view.charte.Marque;
 
-import javax.imageio.ImageIO;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.image.BufferedImage;
@@ -11,8 +12,6 @@ import java.awt.print.PageFormat;
 import java.awt.print.Printable;
 import java.awt.print.PrinterException;
 import java.awt.print.PrinterJob;
-import java.io.IOException;
-import java.io.InputStream;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 
@@ -25,6 +24,9 @@ public abstract class DocumentMedicalImprimable implements Printable {
 
     protected static final DateTimeFormatter FORMAT_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final int HAUTEUR_PAGE = 762;
+    // Couleurs fixes : un document imprimé ne dépend pas du thème choisi à l'écran.
+    private static final Color COULEUR_CABINET = Marque.NUIT;
+    private static final Color COULEUR_FILET = Marque.CUIVRE;
 
     private final EnTeteDocument enTete;
 
@@ -68,14 +70,10 @@ public abstract class DocumentMedicalImprimable implements Printable {
     }
 
     private int dessinerEnTete(Graphics2D g, int largeur) {
-        BufferedImage logo = logo();
-        int xTexte = 0;
-        if (logo != null) {
-            int largeurLogo = Math.min(160, 56 * logo.getWidth() / Math.max(1, logo.getHeight()));
-            g.drawImage(logo, 0, 0, largeurLogo, 56, null);
-            xTexte = largeurLogo + 12;
-        }
-        g.setColor(Charte.PETROLE);
+        LogoSvg symbole = Marque.symbole(46, false);
+        symbole.dessiner(g, 0, 5);
+        int xTexte = symbole.getIconWidth() + 14;
+        g.setColor(COULEUR_CABINET);
         g.setFont(new Font("SansSerif", Font.BOLD, 18));
         g.drawString(valeur(enTete.cabinetNom()), xTexte, 20);
         g.setColor(Color.DARK_GRAY);
@@ -92,7 +90,7 @@ public abstract class DocumentMedicalImprimable implements Printable {
         String medecin = "Dr " + valeur(enTete.medecinNom());
         g.drawString(medecin, largeur - g.getFontMetrics().stringWidth(medecin), 20);
 
-        g.setColor(Charte.TURQUOISE);
+        g.setColor(COULEUR_FILET);
         g.fillRect(0, 70, largeur, 2);
 
         g.setColor(Color.BLACK);
@@ -143,14 +141,6 @@ public abstract class DocumentMedicalImprimable implements Printable {
 
     protected static String valeur(Object o) {
         return o == null ? "" : o.toString();
-    }
-
-    private static BufferedImage logo() {
-        try (InputStream in = DocumentMedicalImprimable.class.getResourceAsStream("/images/logo-dentalsoft.png")) {
-            return in == null ? null : ImageIO.read(in);
-        } catch (IOException e) {
-            return null;
-        }
     }
 
     /** Affiche le document à l'écran, avec un bouton pour l'imprimer. */

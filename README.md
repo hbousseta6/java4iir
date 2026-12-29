@@ -1,4 +1,6 @@
-# DentalSoft (java4iir)
+<img src="docs/identite-visuelle/logo-horizontal-slogan.png" alt="Dental Soft - Smarter Dental Care." width="420">
+
+# Dental Soft (java4iir)
 
 Application desktop (Swing) de gestion de cabinet dentaire, avec base de donnees MySQL.
 
@@ -47,6 +49,7 @@ Comptes de test crees par le seed :
 |--------------|------------------|----------------|-------|
 | medecin      | Medecin123!      | MEDECIN        | oui   |
 | secretaire   | Secretaire123!   | SECRETAIRE     | oui   |
+| admin        | Admin123!        | ADMINISTRATEUR | oui   |
 | inactif      | Inactif123!      | SECRETAIRE     | non (connexion refusee) |
 
 Pour tout repartir de zero (supprime les donnees et rejoue les scripts SQL) :
@@ -108,14 +111,20 @@ java -Ddentalsoft.config=C:\chemin\application.properties -jar DentalSoft.jar
 
 ## Versions des migrations
 
-Les migrations incrementales ont des versions uniques de V2 a V11.
+Les migrations incrementales ont des versions uniques de V2 a V12.
 Le cabinet utilise `V10__cabinet.sql` : les anciens scripts V5/V8 du cabinet
 correspondent au meme contenu et ne doivent pas etre rejoues s'ils ont deja ete appliques.
 Les complements Houda utilisent `V11__complements_houda.sql` (ancien V10).
+`V12__role_administrateur.sql` ajoute le role ADMINISTRATEUR et un premier compte `admin` :
+sans cette migration, plus personne ne peut gerer les comptes sur une base existante.
 
 Sur une base existante, executer uniquement les migrations manquantes, dans l'ordre
 numerique, apres sauvegarde. Une installation neuve utilise directement
 `src/main/resources/sql/schema.sql`, puis `seed.sql`.
+
+## Identite visuelle
+
+Logos, couleurs, polices et regles d'utilisation : [docs/identite-visuelle/README.md](docs/identite-visuelle/README.md).
 
 ## Demonstration isolee
 

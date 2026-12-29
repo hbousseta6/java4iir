@@ -11,6 +11,8 @@ import javax.swing.JTextField;
 import java.awt.BorderLayout;
 import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
 
 /**
  * Champ de saisie borde arrondi avec icone a gauche, repliquant le style des
@@ -40,6 +42,17 @@ public class InputField extends JPanel {
         field.setBorder(null);
         field.setFont(Theme.FONT_FIELD);
         field.setOpaque(false);
+        field.addFocusListener(new FocusListener() {
+            @Override
+            public void focusGained(FocusEvent e) {
+                setBorder(new RoundedLineBorder(Theme.BORDER_FOCUS, 10));
+            }
+
+            @Override
+            public void focusLost(FocusEvent e) {
+                setBorder(new RoundedLineBorder(Theme.BORDER, 10));
+            }
+        });
         add(field, BorderLayout.CENTER);
 
         if (password) {

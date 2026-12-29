@@ -7,9 +7,9 @@ import ma.dental_ops.domain.Facture;
 import ma.dental_ops.domain.LigneFacture;
 import ma.dental_ops.dto.ConsultationFacturable;
 import ma.dental_ops.ui.controller.FactureController;
+import ma.dental_ops.ui.view.charte.Marque;
 import ma.dental_ops.ui.view.component.RoundedButton;
 import ma.dental_ops.ui.view.component.RoundedPanel;
-import ma.dental_ops.ui.view.icon.ToothIcon;
 import javax.swing.*;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
@@ -108,9 +108,7 @@ public final class FactureView extends JFrame {
 
         JPanel haut = transparent(new BorderLayout(0, 15));
         JPanel entete = transparent(new BorderLayout(18, 0));
-        JLabel logo = texte("DentalSoft", Theme.FONT_SUBTITLE.deriveFont(Font.BOLD, 20f), Theme.TEAL_DARK);
-        logo.setIcon(new ToothIcon(27, 32, Theme.TEAL_ICON));
-        logo.setIconTextGap(10);
+        JLabel logo = new JLabel(Marque.symbole(40, false));
         JPanel titre = transparent(new GridLayout(0, 1, 0, 3));
         titre.add(texte("Facturation", Theme.FONT_TITLE, Theme.TEAL_DARK));
         titre.add(texte("Gérez les factures de vos consultations", Theme.FONT_SUBTITLE, Theme.TEXT_MUTED));
@@ -429,7 +427,7 @@ public final class FactureView extends JFrame {
     private void imprimer(FactureDocument document) {
         try {
             PrinterJob job = PrinterJob.getPrinterJob();
-            job.setJobName("Facture DentalSoft");
+            job.setJobName("Facture " + Marque.NOM);
             job.setPrintable(document, FactureDocument.formatA4());
             if (job.printDialog()) {
                 executer(() -> { job.print(); return true; }, ok ->
