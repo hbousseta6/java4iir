@@ -47,3 +47,7 @@ build/
 
 ### Configuration locale (jamais versionnee) ###
 /application.properties
+
+# Configuration locale de la demonstration
+/.env.demo
+/application.demo.properties

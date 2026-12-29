@@ -1,4 +1,4 @@
--- V10 : compléments des modules de Houda (US-09, US-10, US-11).
+-- V11 : compléments des modules de Houda (US-09, US-10, US-11).
 -- A exécuter une fois sur une base déjà créée avec V9. Les nouvelles installations
 -- reçoivent ces colonnes directement par src/main/resources/sql/schema.sql.
 USE dental_ops_db;

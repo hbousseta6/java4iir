@@ -108,23 +108,26 @@ java -Ddentalsoft.config=C:\chemin\application.properties -jar DentalSoft.jar
 
 ## Versions des migrations
 
-Les versions de `database/migrations` sont uniques. La migration du cabinet,
-anciennement `V5__cabinet.sql`, devient `V8__cabinet.sql` ; son contenu SQL est
-inchangé. Les migrations consultations (V5), facturation (V6) et modules Houda
-(V7) conservent leurs numéros et leur ordre.
+Les migrations incrementales ont des versions uniques de V2 a V11.
+Le cabinet utilise `V10__cabinet.sql` : les anciens scripts V5/V8 du cabinet
+correspondent au meme contenu et ne doivent pas etre rejoues s'ils ont deja ete appliques.
+Les complements Houda utilisent `V11__complements_houda.sql` (ancien V10).
 
-Sur une base existante, exécuter uniquement les migrations manquantes, dans
-l'ordre numérique. Si l'ancienne migration du cabinet a déjà été appliquée,
-le renommage ne nécessite aucune réexécution. Les nouvelles installations
-utilisent directement `src/main/resources/sql/schema.sql`, puis `seed.sql`.
-`database/schema.sql` conserve le nom de base `dental_ops_test`, avec les mêmes
-définitions de tables que le schéma utilisé par Docker.
+Sur une base existante, executer uniquement les migrations manquantes, dans l'ordre
+numerique, apres sauvegarde. Une installation neuve utilise directement
+`src/main/resources/sql/schema.sql`, puis `seed.sql`.
+
+## Demonstration isolee
+
+Le guide [docs/demo/README.md](docs/demo/README.md) decrit la base de demonstration
+sur le port 3309, sa configuration locale et les comptes fictifs. Cette base
+dispose de son propre volume et d'un catalogue permettant le scenario a 850 MAD.
 
 ## Depannage
 ### Interventions, médicaments, ordonnances et certificats (US-09, US-10, US-11)
 
 Sur une base déjà créée, exécuter une seule fois la migration
-`database/migrations/V10__complements_houda.sql` (après V9). Elle ajoute la dent FDI / zone et
+`database/migrations/V11__complements_houda.sql` (après V9). Elle ajoute la dent FDI / zone et
 le libellé figé des interventions, l'état actif des médicaments, le nom figé des lignes
 d'ordonnance, les dates d'émission et le statut BROUILLON / EMIS des certificats.
 Les nouvelles installations reçoivent ces colonnes directement par le schéma.
