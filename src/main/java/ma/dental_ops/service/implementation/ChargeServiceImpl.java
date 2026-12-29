@@ -4,7 +4,7 @@ import ma.dental_ops.common.enums.Droit;
 import ma.dental_ops.common.security.Session;
 import ma.dental_ops.domain.Charge;
 import ma.dental_ops.domain.Utilisateur;
-import ma.dental_ops.common.enums.StatutUtilisateur;
+import ma.dental_ops.common.security.RoleDroits;
 import ma.dental_ops.dto.PageResult;
 import ma.dental_ops.repository.api.ChargeRepository;
 import ma.dental_ops.service.api.ChargeService;
@@ -55,7 +55,7 @@ public class ChargeServiceImpl implements ChargeService {
         }
 
         if (auteur == null || auteur.getIdUtilisateur() == null
-                || auteur.getStatutUtilisateur() != StatutUtilisateur.MEDECIN) {
+                || !RoleDroits.accorde(auteur.getStatutUtilisateur(), Droit.GERER_CHARGES)) {
             throw new SecurityException("Seul un médecin peut enregistrer une charge.");
         }
 

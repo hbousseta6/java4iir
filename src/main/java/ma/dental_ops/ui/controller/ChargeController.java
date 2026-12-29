@@ -2,7 +2,8 @@ package ma.dental_ops.ui.controller;
 
 import ma.dental_ops.domain.Charge;
 import ma.dental_ops.domain.Utilisateur;
-import ma.dental_ops.common.enums.StatutUtilisateur;
+import ma.dental_ops.common.enums.Droit;
+import ma.dental_ops.common.security.RoleDroits;
 import ma.dental_ops.dto.PageResult;
 import ma.dental_ops.service.api.ChargeService;
 
@@ -18,8 +19,8 @@ public class ChargeController {
     public ChargeController(ChargeService service, Utilisateur utilisateurConnecte) {
         this.service = java.util.Objects.requireNonNull(service);
         this.utilisateurConnecte = utilisateurConnecte;
-        if (utilisateurConnecte == null || utilisateurConnecte.getStatutUtilisateur() != StatutUtilisateur.MEDECIN) {
-            throw new SecurityException("La gestion des charges est réservée au médecin.");
+        if (utilisateurConnecte == null || !RoleDroits.accorde(utilisateurConnecte.getStatutUtilisateur(), Droit.GERER_CHARGES)) {
+            throw new SecurityException("La gestion des charges est réservée au médecin et à l'administrateur.");
         }
     }
 

@@ -134,10 +134,11 @@ public class UtilisateurFormValidatorImpl implements UtilisateurFormValidator {
         }
     }
 
-    /** Seuls deux rôles existent : médecin et secrétaire. */
+    /** Trois rôles existent : administrateur, médecin et secrétaire. */
     public static boolean estRoleAttribuable(StatutUtilisateur role) {
         return role == StatutUtilisateur.MEDECIN
-                || role == StatutUtilisateur.SECRETAIRE;
+                || role == StatutUtilisateur.SECRETAIRE
+                || role == StatutUtilisateur.ADMINISTRATEUR;
     }
 
     private static boolean vide(String valeur) {

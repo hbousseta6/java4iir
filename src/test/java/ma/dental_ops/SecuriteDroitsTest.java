@@ -20,12 +20,19 @@ public class SecuriteDroitsTest extends TestCase {
         Session.getInstance().deconnecter();
     }
 
-    public void testSeulLeMedecinGereLesComptes() {
-        assertTrue(RoleDroits.accorde(StatutUtilisateur.MEDECIN, Droit.GERER_UTILISATEURS));
+    public void testSeulLAdministrateurGereLesComptes() {
+        assertTrue(RoleDroits.accorde(StatutUtilisateur.ADMINISTRATEUR, Droit.GERER_UTILISATEURS));
+        assertFalse(RoleDroits.accorde(StatutUtilisateur.MEDECIN, Droit.GERER_UTILISATEURS));
         assertFalse(RoleDroits.accorde(StatutUtilisateur.SECRETAIRE, Droit.GERER_UTILISATEURS));
-        assertEquals(2, StatutUtilisateur.values().length);
+        assertEquals(3, StatutUtilisateur.values().length);
         assertTrue(RoleDroits.accorde(StatutUtilisateur.MEDECIN, Droit.DECLARER_INDISPONIBILITES));
         assertFalse(RoleDroits.accorde(StatutUtilisateur.SECRETAIRE, Droit.DECLARER_INDISPONIBILITES));
+    }
+
+    public void testAdministrateurATousLesDroits() {
+        for (Droit droit : Droit.values()) {
+            assertTrue(droit.name(), RoleDroits.accorde(StatutUtilisateur.ADMINISTRATEUR, droit));
+        }
     }
 
     public void testSecretaireSansDossierMedicalNiCharges() {

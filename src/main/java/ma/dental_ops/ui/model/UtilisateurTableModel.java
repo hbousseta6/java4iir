@@ -59,6 +59,7 @@ public class UtilisateurTableModel extends AbstractTableModel {
         return switch (role) {
             case MEDECIN -> "Médecin";
             case SECRETAIRE -> "Secrétaire";
+            case ADMINISTRATEUR -> "Administrateur";
         };
     }
 }

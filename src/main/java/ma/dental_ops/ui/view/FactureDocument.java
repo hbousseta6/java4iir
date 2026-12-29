@@ -2,6 +2,7 @@ package ma.dental_ops.ui.view;
 
 import ma.dental_ops.domain.Facture;
 import ma.dental_ops.domain.LigneFacture;
+import ma.dental_ops.ui.view.charte.Marque;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.awt.print.PageFormat;
@@ -94,8 +95,7 @@ public final class FactureDocument implements Printable {
             g.setColor(Color.WHITE);
             g.fillRect(0, 0, largeur, (int) format.getImageableHeight());
             g.setColor(Color.BLACK);
-            g.setFont(new Font("SansSerif", Font.BOLD, 20));
-            g.drawString("DentalSoft", 0, 24);
+            Marque.horizontal(24, false).dessiner(g, 0, 4);
             g.setFont(new Font("SansSerif", Font.BOLD, 14));
             g.drawString("Facture " + facture.numero(), 0, 49);
             g.setFont(TEXTE);

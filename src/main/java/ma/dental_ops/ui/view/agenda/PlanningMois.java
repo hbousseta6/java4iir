@@ -90,7 +90,7 @@ class PlanningMois extends JPanel {
                 int x = (int) (c * lc), y = (int) (ENTETE + l * hc);
                 boolean ceMois = jour.getMonth() == mois.getMonth();
                 if (indisponible(jour)) {
-                    g2.setColor(StylesAgenda.GRIS_INDISPO);
+                    g2.setColor(StylesAgenda.grisIndispo());
                     g2.fillRect(x, y, (int) Math.ceil(lc), (int) Math.ceil(hc));
                 }
                 g2.setColor(Charte.GRIS_CLAIR);

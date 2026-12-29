@@ -152,7 +152,7 @@ public class AgendaView extends JFrame {
             Object[] st = StylesAgenda.statut(s);
             lignes.add(pastille((Color) st[1], (String) st[2]));
         }
-        lignes.add(pastille(StylesAgenda.HACHURES, "Indisponible"));
+        lignes.add(pastille(StylesAgenda.hachures(), "Indisponible"));
         legende.add(lignes, BorderLayout.CENTER);
         limiter(legende, 150);
 

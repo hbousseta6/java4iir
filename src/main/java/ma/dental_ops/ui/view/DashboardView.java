@@ -6,6 +6,7 @@ import ma.dental_ops.ui.controller.DashboardController;
 import ma.dental_ops.ui.view.charte.CartePanel;
 import ma.dental_ops.ui.view.charte.Charte;
 import ma.dental_ops.ui.view.charte.IconeCharte;
+import ma.dental_ops.ui.view.charte.Marque;
 
 import javax.swing.*;
 import java.awt.*;
@@ -47,7 +48,8 @@ public class DashboardView extends JFrame {
                          Map<String, Runnable> menu) {
         this.controller = controller;
 
-        setTitle("DentalSoft - Tableau de bord d'activité");
+        setTitle(Marque.titre("Tableau de bord d'activité"));
+        setIconImages(Marque.iconesFenetre());
         setSize(menu.isEmpty() ? 1000 : 1240, 680);
         setMinimumSize(new Dimension(menu.isEmpty() ? 820 : 1060, 580));
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
@@ -106,9 +108,7 @@ public class DashboardView extends JFrame {
         barre.setBackground(Charte.PETROLE);
         barre.setBorder(BorderFactory.createEmptyBorder(24, 14, 20, 14));
 
-        JLabel logo = new JLabel("DentalSoft");
-        logo.setFont(Charte.police(Font.BOLD, 22));
-        logo.setForeground(Charte.BLANC);
+        JLabel logo = new JLabel(Marque.horizontal(30, !Charte.theme().estSombre()));
         logo.setAlignmentX(Component.LEFT_ALIGNMENT);
         JLabel sousTitre = new JLabel("Gestion du cabinet dentaire");
         sousTitre.setFont(Charte.PETIT);
@@ -296,10 +296,10 @@ public class DashboardView extends JFrame {
     private static String nomConnecte() {
         Utilisateur u = Session.getInstance().getUtilisateurConnecte();
         if (u == null) {
-            return "DentalSoft";
+            return Marque.NOM;
         }
         String nom = ((u.getPrenomUtilisateur() == null ? "" : u.getPrenomUtilisateur()) + " "
                 + (u.getNomUtilisateur() == null ? "" : u.getNomUtilisateur())).trim();
-        return nom.isEmpty() ? "DentalSoft" : nom;
+        return nom.isEmpty() ? Marque.NOM : nom;
     }
 }

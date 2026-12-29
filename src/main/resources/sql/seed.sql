@@ -21,6 +21,10 @@ VALUES
 INSERT INTO utilisateur (nom_utilisateur, prenom_utilisateur, email, login, mot_de_passe, statut_utilisateur, actif)
 VALUES ('Test', 'Inactif', 'inactif@dentalsoft.ma', 'inactif', '$2a$10$wBaVoy3rLTPAc.2H039ib.mXhccfgjfJI45AIVgbkXIE2OLdbrmHi', 'SECRETAIRE', FALSE);
 
+-- Administrateur : tous les droits, seul à gérer les comptes et les paramètres du cabinet
+INSERT INTO utilisateur (nom_utilisateur, prenom_utilisateur, email, login, mot_de_passe, statut_utilisateur)
+VALUES ('Dental Soft', 'Admin', 'admin@dentalsoft.ma', 'admin', '$2a$10$9mqjioe.4VSOLeDIoKw3s.8QAVmBYNe6HfsJS.uyLUB2Qsq5uuV.6', 'ADMINISTRATEUR');
+
 -- =====================================================
 -- 2. SECRETAIRE
 -- =====================================================
@@ -223,7 +227,7 @@ VALUES
 INSERT INTO notification
 (utilisateur_id, titre, message, date_creation, lu)
 VALUES
-    (1, 'Bienvenue', 'Bienvenue sur DentalSoft', CURRENT_TIMESTAMP, FALSE),
+    (1, 'Bienvenue', 'Bienvenue sur Dental Soft', CURRENT_TIMESTAMP, FALSE),
     (2, 'Nouveau rendez-vous', 'Un nouveau rendez-vous a été enregistré', CURRENT_TIMESTAMP, FALSE),
     (1, 'Nouvelle consultation', 'Une consultation est planifiée', CURRENT_TIMESTAMP, FALSE);
 
@@ -242,7 +246,7 @@ VALUES
 -- =====================================================
 
 INSERT INTO cabinet (id_cabinet, nom, adresse, telephone, email)
-VALUES (1, 'Cabinet dentaire DentalSoft', 'Rabat', '0537000000', 'contact@dentalsoft.ma');
+VALUES (1, 'Cabinet dentaire Dental Soft', 'Rabat', '0537000000', 'contact@dentalsoft.ma');
 
 SET FOREIGN_KEY_CHECKS = 1;
 

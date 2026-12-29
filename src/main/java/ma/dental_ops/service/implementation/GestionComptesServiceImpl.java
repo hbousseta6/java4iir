@@ -30,7 +30,7 @@ import static ma.dental_ops.service.api.UtilisateurFormValidator.CHAMP_ROLE;
 
 /**
  * US-18 : création, modification, activation / désactivation des comptes et
- * réinitialisation du mot de passe et paramètres du cabinet, réservés au médecin.
+ * réinitialisation du mot de passe et paramètres du cabinet, réservés à l'administrateur.
  */
 public class GestionComptesServiceImpl implements GestionComptesService {
 
@@ -38,6 +38,8 @@ public class GestionComptesServiceImpl implements GestionComptesService {
     static final String EMAIL_DEJA_UTILISE = "Cette adresse e-mail est déjà utilisée.";
     static final String DERNIER_MEDECIN = "Le dernier médecin actif ne peut pas être désactivé.";
     static final String DERNIER_MEDECIN_ROLE = "Le dernier médecin actif doit garder ce rôle.";
+    static final String DERNIER_ADMIN = "Le dernier administrateur actif ne peut pas être désactivé.";
+    static final String DERNIER_ADMIN_ROLE = "Le dernier administrateur actif doit garder ce rôle.";
     static final String PROPRE_COMPTE = "Vous ne pouvez pas désactiver votre propre compte.";
 
     private final UtilisateurRepository utilisateurRepository;
@@ -136,6 +138,12 @@ public class GestionComptesServiceImpl implements GestionComptesService {
                 && utilisateurRepository.countMedecinsActifs() <= 1) {
             erreurs.put(CHAMP_ROLE, DERNIER_MEDECIN_ROLE);
         }
+        if (!erreurs.containsKey(CHAMP_ROLE)
+                && estAdminActif(existant)
+                && r.role() != StatutUtilisateur.ADMINISTRATEUR
+                && utilisateurRepository.countAdministrateursActifs() <= 1) {
+            erreurs.put(CHAMP_ROLE, DERNIER_ADMIN_ROLE);
+        }
         if (!erreurs.isEmpty()) {
             throw new ValidationException(erreurs);
         }
@@ -172,6 +180,9 @@ public class GestionComptesServiceImpl implements GestionComptesService {
         }
         if (estMedecinActif(compte) && utilisateurRepository.countMedecinsActifs() <= 1) {
             throw ValidationException.surChamp(CHAMP_COMPTE, DERNIER_MEDECIN);
+        }
+        if (estAdminActif(compte) && utilisateurRepository.countAdministrateursActifs() <= 1) {
+            throw ValidationException.surChamp(CHAMP_COMPTE, DERNIER_ADMIN);
         }
         utilisateurRepository.updateActif(utilisateurId, false);
     }
@@ -243,6 +254,10 @@ public class GestionComptesServiceImpl implements GestionComptesService {
 
     private static boolean estMedecinActif(Utilisateur utilisateur) {
         return utilisateur.isActif() && utilisateur.getStatutUtilisateur() == StatutUtilisateur.MEDECIN;
+    }
+
+    private static boolean estAdminActif(Utilisateur utilisateur) {
+        return utilisateur.isActif() && utilisateur.getStatutUtilisateur() == StatutUtilisateur.ADMINISTRATEUR;
     }
 
     private static String normaliserEmail(String email) {

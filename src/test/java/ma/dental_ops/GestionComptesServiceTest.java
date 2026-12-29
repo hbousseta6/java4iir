@@ -29,13 +29,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/** US-18 : CA-04, CA-05, CA-06, CA-07, mot de passe haché, accès réservé au médecin. */
+/** US-18 : CA-04, CA-05, CA-06, CA-07, mot de passe haché, accès réservé à l'administrateur. */
 public class GestionComptesServiceTest extends TestCase {
 
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(4);
     private MemoireRepository repository;
     private GestionComptesServiceImpl service;
     private Utilisateur medecin;
+    private Utilisateur admin;
     private Cabinet cabinetEnregistre;
     private final CabinetRepository cabinetRepository = new CabinetRepository() {
         @Override public Cabinet find() { return cabinetEnregistre; }
@@ -47,6 +48,7 @@ public class GestionComptesServiceTest extends TestCase {
         repository = new MemoireRepository();
         medecin = repository.ajouter("medecin", "medecin@dentalsoft.ma", StatutUtilisateur.MEDECIN, "Medecin123!");
         repository.ajouter("secretaire", "secretaire@dentalsoft.ma", StatutUtilisateur.SECRETAIRE, "Secretaire123!");
+        admin = repository.ajouter("admin", "admin@dentalsoft.ma", StatutUtilisateur.ADMINISTRATEUR, "Admin123!");
         TransactionManager transactions = new TransactionManager() {
             @Override
             public <T> T executeInTransaction(TransactionCallback<T> callback) {
@@ -61,7 +63,7 @@ public class GestionComptesServiceTest extends TestCase {
         };
         service = new GestionComptesServiceImpl(repository, encoder, new UtilisateurFormValidatorImpl(), transactions,
                 cabinetRepository);
-        Session.getInstance().connecter(medecin);
+        Session.getInstance().connecter(admin);
     }
 
     @Override
@@ -103,7 +105,7 @@ public class GestionComptesServiceTest extends TestCase {
 
         assertEquals("Ce login est déjà utilisé.", erreur.getErreurs().get(UtilisateurFormValidator.CHAMP_LOGIN));
         assertEquals("Cette adresse e-mail est déjà utilisée.", erreur.getErreurs().get(UtilisateurFormValidator.CHAMP_EMAIL));
-        assertEquals(2, repository.comptes.size());
+        assertEquals(3, repository.comptes.size());
     }
 
     public void testLoginEgalALEmailDUnAutreCompteRefuse() {
@@ -164,8 +166,8 @@ public class GestionComptesServiceTest extends TestCase {
     }
 
     public void testOnNePeutPasDesactiverSonPropreCompte() {
-        repository.ajouter("medecin2", "medecin2@dentalsoft.ma", StatutUtilisateur.MEDECIN, "Medecin2026");
-        ValidationException erreur = assertValidation(() -> service.desactiverCompte(medecin.getIdUtilisateur()));
+        repository.ajouter("admin2", "admin2@dentalsoft.ma", StatutUtilisateur.ADMINISTRATEUR, "Admin2026");
+        ValidationException erreur = assertValidation(() -> service.desactiverCompte(admin.getIdUtilisateur()));
         assertEquals("Vous ne pouvez pas désactiver votre propre compte.", erreur.getMessage());
     }
 
@@ -186,7 +188,7 @@ public class GestionComptesServiceTest extends TestCase {
         service.reinitialiserMotDePasse(secretaire.getIdUtilisateur(), "Nouveau2026", "Nouveau2026");
 
         assertNotNull(new AuthServiceImpl(repository, encoder).login("secretaire", "Nouveau2026"));
-        Session.getInstance().connecter(medecin); // login() a ouvert la session de la secrétaire
+        Session.getInstance().connecter(admin); // login() a ouvert la session de la secrétaire
         ValidationException erreur = assertValidation(
                 () -> service.reinitialiserMotDePasse(secretaire.getIdUtilisateur(), "Nouveau2026", "Different1"));
         assertTrue(erreur.getErreurs().containsKey(UtilisateurFormValidator.CHAMP_CONFIRMATION));
@@ -205,8 +207,43 @@ public class GestionComptesServiceTest extends TestCase {
             service.creerCompte(demande("x", "x@dentalsoft.ma", StatutUtilisateur.SECRETAIRE));
             fail("Aucune action sans session");
         } catch (AccesRefuseException attendue) {
-            assertEquals(2, repository.comptes.size());
+            assertEquals(3, repository.comptes.size());
         }
+    }
+
+    public void testLeMedecinNeGerePlusLesComptes() {
+        Session.getInstance().connecter(medecin);
+        try {
+            service.listerComptes();
+            fail("Seul l'administrateur gère les comptes");
+        } catch (AccesRefuseException attendue) {
+            // BNF-01
+        }
+        try {
+            service.enregistrerParametresCabinet(new CabinetDto("Cabinet", null, null, null, null));
+            fail("Seul l'administrateur modifie les paramètres du cabinet");
+        } catch (AccesRefuseException attendue) {
+            assertNull(cabinetEnregistre);
+        }
+    }
+
+    public void testDernierAdministrateurProtege() {
+        ValidationException role = assertValidation(() -> service.modifierCompte(new UtilisateurUpdateRequest(
+                admin.getIdUtilisateur(), "Admin", "DentalSoft", "admin@dentalsoft.ma", null, StatutUtilisateur.MEDECIN)));
+        assertEquals("Le dernier administrateur actif doit garder ce rôle.",
+                role.getErreurs().get(UtilisateurFormValidator.CHAMP_ROLE));
+
+        // Avec un deuxième administrateur, le changement de rôle est permis.
+        repository.ajouter("admin2", "admin2@dentalsoft.ma", StatutUtilisateur.ADMINISTRATEUR, "Admin2026");
+        service.modifierCompte(new UtilisateurUpdateRequest(
+                admin.getIdUtilisateur(), "Admin", "DentalSoft", "admin@dentalsoft.ma", null, StatutUtilisateur.MEDECIN));
+        assertEquals(1, repository.countAdministrateursActifs());
+    }
+
+    public void testUnAdministrateurPeutEtreCreeSansFiche() {
+        UtilisateurDto cree = service.creerCompte(demande("chef", "chef@dentalsoft.ma", StatutUtilisateur.ADMINISTRATEUR));
+        assertEquals(StatutUtilisateur.ADMINISTRATEUR, cree.role());
+        assertTrue(repository.fiches.isEmpty());
     }
 
     public void testLaListeNExposeJamaisLeMotDePasse() {
@@ -243,7 +280,7 @@ public class GestionComptesServiceTest extends TestCase {
         assertNull(cabinetEnregistre);
     }
 
-    public void testParametresCabinetReservesAuMedecin() {
+    public void testParametresCabinetReservesALAdministrateur() {
         Session.getInstance().connecter(repository.findByLogin("secretaire"));
         try {
             service.enregistrerParametresCabinet(new CabinetDto("Cabinet", null, null, null, null));

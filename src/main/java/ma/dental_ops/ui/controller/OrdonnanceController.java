@@ -1,5 +1,6 @@
 package ma.dental_ops.ui.controller;
 
+import ma.dental_ops.common.enums.StatutUtilisateur;
 import ma.dental_ops.common.security.Session;
 import ma.dental_ops.domain.*;
 import ma.dental_ops.dto.EnTeteDocument;
@@ -67,14 +68,16 @@ public class OrdonnanceController {
         return new OrdonnanceDocument(enTete(documentRepository, ordonnance.getConsultationId()), ordonnance, lignes);
     }
 
+    /** Le document porte le nom du médecin connecté ; pour un administrateur, celui du médecin référent. */
     static EnTeteDocument enTete(DocumentMedicalRepository repository, Long consultationId) {
-        Utilisateur medecin = Session.getInstance().exigerConnexion();
-        String nomMedecin = (medecin.getPrenomUtilisateur() == null ? "" : medecin.getPrenomUtilisateur() + " ")
-                + (medecin.getNomUtilisateur() == null ? "" : medecin.getNomUtilisateur().toUpperCase());
-        EnTeteDocument enTete = repository == null ? null : repository.enTete(consultationId, nomMedecin.trim());
+        Utilisateur connecte = Session.getInstance().exigerConnexion();
+        String nomMedecin = connecte.getStatutUtilisateur() == StatutUtilisateur.ADMINISTRATEUR ? null
+                : ((connecte.getPrenomUtilisateur() == null ? "" : connecte.getPrenomUtilisateur() + " ")
+                + (connecte.getNomUtilisateur() == null ? "" : connecte.getNomUtilisateur().toUpperCase())).trim();
+        EnTeteDocument enTete = repository == null ? null : repository.enTete(consultationId, nomMedecin);
         if (enTete == null) {
-            return new EnTeteDocument("DentalSoft", null, null,
-                    "Consultation n° " + consultationId, nomMedecin.trim());
+            return new EnTeteDocument("Dental Soft", null, null,
+                    "Consultation n° " + consultationId, nomMedecin);
         }
         return enTete;
     }
