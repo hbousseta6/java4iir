@@ -2,6 +2,7 @@ package ma.dental_ops.ui.view;
 
 import ma.dental_ops.domain.Utilisateur;
 import ma.dental_ops.ui.controller.UtilisateurController;
+import ma.dental_ops.ui.langue.Traducteur;
 import ma.dental_ops.ui.view.application.PageApplication;
 import ma.dental_ops.ui.view.charte.Badge;
 import ma.dental_ops.ui.view.charte.CartePanel;
@@ -164,7 +165,7 @@ public class MonProfilView extends JFrame {
             case SECRETAIRE -> "Secrétaire";
             case ADMINISTRATEUR -> "Administrateur";
         };
-        role.setText(libelleRole);
+        role.setText(Traducteur.t(libelleRole));
         String complet = ((u.getPrenomUtilisateur() == null ? "" : u.getPrenomUtilisateur()) + " "
                 + (u.getNomUtilisateur() == null ? "" : u.getNomUtilisateur())).trim();
         lblNomComplet.setText(complet.isEmpty() ? u.getLogin() : complet);

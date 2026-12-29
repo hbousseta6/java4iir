@@ -1,5 +1,6 @@
 package ma.dental_ops.ui.view.agenda;
 
+import ma.dental_ops.ui.langue.Traducteur;
 import ma.dental_ops.ui.view.charte.Charte;
 import ma.dental_ops.ui.view.charte.IconeCharte;
 
@@ -15,7 +16,8 @@ import java.util.function.Consumer;
 /** Petit calendrier du mois : un clic sur un jour change la date de l'agenda. */
 class MiniCalendrier extends JPanel {
 
-    private static final String[] JOURS = {"Lu", "Ma", "Me", "Je", "Ve", "Sa", "Di"};
+    private static final String[] JOURS = {"Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi",
+            "Samedi", "Dimanche"};
     private static final int CASE = 34;
 
     private LocalDate moisAffiche = LocalDate.now().withDayOfMonth(1);
@@ -105,7 +107,8 @@ class MiniCalendrier extends JPanel {
             FontMetrics fm = g2.getFontMetrics();
             for (int c = 0; c < 7; c++) {
                 g2.setColor(Charte.TEXTE_SECONDAIRE);
-                g2.drawString(JOURS[c], c * CASE + (CASE - fm.stringWidth(JOURS[c])) / 2, 22);
+                String nom = Traducteur.t(JOURS[c]).substring(0, 2); // Lu, Ma… ou Mo, Tu…
+                g2.drawString(nom, c * CASE + (CASE - fm.stringWidth(nom)) / 2, 22);
             }
             LocalDate jour = premiereCase();
             LocalDate lundiSelection = selection.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));

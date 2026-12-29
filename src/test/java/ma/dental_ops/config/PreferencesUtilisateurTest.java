@@ -1,6 +1,7 @@
 package ma.dental_ops.config;
 
 import junit.framework.TestCase;
+import ma.dental_ops.ui.langue.Langue;
 import ma.dental_ops.ui.view.charte.Charte;
 import ma.dental_ops.ui.view.charte.ThemeApp;
 
@@ -28,7 +29,7 @@ public class PreferencesUtilisateurTest extends TestCase {
     }
 
     public void testPreferencesEnregistreesPuisRelues() {
-        PreferencesUtilisateur choix = new PreferencesUtilisateur(ThemeApp.SOMBRE, "Patients", false);
+        PreferencesUtilisateur choix = new PreferencesUtilisateur(ThemeApp.SOMBRE, Langue.ANGLAIS, "Patients", false);
         choix.ecrire(noeud);
         assertEquals(choix, PreferencesUtilisateur.lire(noeud));
     }
@@ -36,6 +37,11 @@ public class PreferencesUtilisateurTest extends TestCase {
     public void testThemeInconnuRemplaceParCeluiDOrigine() {
         noeud.put("theme", "ROSE");
         assertEquals(ThemeApp.TURQUOISE, PreferencesUtilisateur.lire(noeud).theme());
+    }
+
+    public void testLangueInconnueRemplaceeParLeFrancais() {
+        noeud.put("langue", "KLINGON");
+        assertEquals(Langue.FRANCAIS, PreferencesUtilisateur.lire(noeud).langue());
     }
 
     public void testLeThemeChangeLesCouleursDeLaCharte() {

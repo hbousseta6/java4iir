@@ -1,5 +1,7 @@
 package ma.dental_ops.ui.view.charte;
 
+import ma.dental_ops.ui.langue.Traducteur;
+
 import javax.swing.*;
 import java.awt.*;
 
@@ -13,7 +15,7 @@ public class Badge extends JComponent {
     private Color fondLigne = Charte.BLANC;
 
     public Badge configurer(String texte, Color fond, Color couleurTexte) {
-        this.texte = texte == null ? "" : texte;
+        this.texte = texte == null ? "" : Traducteur.t(texte);
         this.fond = fond;
         this.couleurTexte = couleurTexte;
         return this;

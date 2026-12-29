@@ -3,6 +3,7 @@ package ma.dental_ops.ui.view.agenda;
 import ma.dental_ops.dto.RendezVousDuJour;
 import ma.dental_ops.dto.agenda.IndisponibiliteDto;
 import ma.dental_ops.service.implementation.RendezVousServiceImpl;
+import ma.dental_ops.ui.langue.Traducteur;
 import ma.dental_ops.ui.view.charte.Charte;
 
 import javax.swing.*;
@@ -124,7 +125,7 @@ class PlanningSemaine extends JPanel {
                 g2.setClip(clip);
                 g2.setColor(Charte.TEXTE_SECONDAIRE);
                 g2.setFont(Charte.PETIT_GRAS);
-                g2.drawString("Indisponible", x + 10, y1 + 18);
+                g2.drawString(Traducteur.t("Indisponible"), x + 10, y1 + 18);
                 if (ind.motif() != null && y2 - y1 > 40) {
                     g2.setFont(Charte.PETIT);
                     g2.drawString(couper(g2, ind.motif(), w - 20), x + 10, y1 + 34);
@@ -215,8 +216,10 @@ class PlanningSemaine extends JPanel {
                 LocalDate jour = jours.get(i);
                 boolean aujourdhui = jour.equals(LocalDate.now());
                 int x = (int) (GOUTTIERE + i * lc);
-                String nom = StylesAgenda.majuscule(jour.getDayOfWeek().getDisplayName(TextStyle.FULL, StylesAgenda.FR));
-                String date = jour.getDayOfMonth() + " " + jour.getMonth().getDisplayName(TextStyle.SHORT, StylesAgenda.FR);
+                String nom = Traducteur.t(StylesAgenda.majuscule(
+                        jour.getDayOfWeek().getDisplayName(TextStyle.FULL, StylesAgenda.FR)));
+                String date = Traducteur.t(jour.getDayOfMonth() + " "
+                        + jour.getMonth().getDisplayName(TextStyle.SHORT, StylesAgenda.FR));
                 g2.setFont(Charte.PETIT_GRAS);
                 FontMetrics fm = g2.getFontMetrics();
                 g2.setColor(aujourdhui ? Charte.TURQUOISE : Charte.TEXTE);

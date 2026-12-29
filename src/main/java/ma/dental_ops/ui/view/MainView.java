@@ -38,6 +38,7 @@ import ma.dental_ops.ui.controller.PatientController;
 import ma.dental_ops.ui.controller.RapportController;
 import ma.dental_ops.ui.controller.RendezVousController;
 import ma.dental_ops.ui.controller.UtilisateurController;
+import ma.dental_ops.ui.langue.Traducteur;
 import ma.dental_ops.ui.view.accueil.GraphiqueActivite;
 import ma.dental_ops.ui.view.agenda.AgendaView;
 import ma.dental_ops.ui.view.application.AProposView;
@@ -1125,15 +1126,17 @@ public class MainView extends JFrame {
 
     private void enregistrerPreferences(PreferencesUtilisateur p) {
         p.enregistrer(utilisateurConnecte.getIdUtilisateur());
-        if (p.theme() != Charte.theme()) {
-            // Les composants gardent leurs couleurs : on recrée la fenêtre à la même place.
+        Traducteur.retenirPoste(p.langue());
+        if (p.theme() != Charte.theme() || p.langue() != Traducteur.langue()) {
+            // Les composants gardent leurs couleurs et leurs textes : on recrée la fenêtre à la même place.
             // Plus tard dans la file, pour laisser finir le clic en cours.
-            SwingUtilities.invokeLater(() -> changerTheme(p));
+            SwingUtilities.invokeLater(() -> recreerFenetre(p));
         }
     }
 
-    private void changerTheme(PreferencesUtilisateur p) {
+    private void recreerFenetre(PreferencesUtilisateur p) {
         ThemeConfig.appliquer(p.theme());
+        Traducteur.appliquer(p.langue());
         MainView nouvelle = new MainView(utilisateurConnecte, onLogout);
         nouvelle.setBounds(getBounds());
         nouvelle.setExtendedState(getExtendedState());

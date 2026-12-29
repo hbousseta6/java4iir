@@ -7,6 +7,7 @@ import ma.dental_ops.domain.Utilisateur;
 import ma.dental_ops.service.api.AuthService;
 import ma.dental_ops.service.api.LoginFormValidator;
 import ma.dental_ops.service.implementation.LoginFormValidatorImpl;
+import ma.dental_ops.ui.langue.Traducteur;
 import ma.dental_ops.ui.view.LoginView;
 import ma.dental_ops.ui.view.MainView;
 
@@ -102,8 +103,11 @@ public class LoginController {
     }
 
     private void showMainView(Utilisateur utilisateur) {
-        // Chaque compte retrouve son thème ; l'écran de connexion garde la charte d'origine.
-        ThemeConfig.appliquer(PreferencesUtilisateur.charger(utilisateur.getIdUtilisateur()).theme());
+        // Chaque compte retrouve son thème et sa langue ; l'écran de connexion garde la charte d'origine.
+        PreferencesUtilisateur preferences = PreferencesUtilisateur.charger(utilisateur.getIdUtilisateur());
+        ThemeConfig.appliquer(preferences.theme());
+        Traducteur.appliquer(preferences.langue());
+        Traducteur.retenirPoste(preferences.langue());
         MainView mainView = new MainView(utilisateur, () -> {
             authService.logout();
             ThemeConfig.appliquer();
