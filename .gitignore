@@ -51,3 +51,6 @@ build/
 # Configuration locale de la demonstration
 /.env.demo
 /application.demo.properties
+
+# Base jetable de recette
+/application.recette.properties

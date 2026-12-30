@@ -13,7 +13,7 @@ import ma.dental_ops.dto.ResponseDTO;
 import ma.dental_ops.dto.RendezVousDuJour;
 import ma.dental_ops.service.api.CaisseService;
 import ma.dental_ops.service.api.ChargeService;
-import ma.dental_ops.service.api.ConsultationService;
+import ma.dental_ops.ui.controller.ConsultationController;
 import ma.dental_ops.service.api.DashboardService;
 import ma.dental_ops.ui.controller.FactureController;
 import ma.dental_ops.service.api.FileAttenteService;
@@ -176,7 +176,7 @@ public class MainView extends JFrame {
         Section medical = new Section("Médical");
         if (session.peut(Droit.GERER_CONSULTATIONS)) {
             medical.ajouter("Consultations", IconeCharte.Type.DENT,
-                    () -> afficher("Consultations", () -> new ConsultationView(context.getBean(ConsultationService.class),
+                    () -> afficher("Consultations", () -> new ConsultationView(context.getBean(ConsultationController.class),
                             context.getBean(InterventionController.class))));
         }
         if (session.peut(Droit.GERER_DOSSIER_MEDICAL)) {
