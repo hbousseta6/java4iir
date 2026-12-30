@@ -92,6 +92,9 @@ public class CaisseView extends JFrame {
         JTabbedPane onglets = ElementsVue.onglets();
         onglets.addTab("Factures patient", ongletFactures());
         onglets.addTab("Encaissements du jour", ongletJour());
+        if (Session.getInstance().peut(Droit.CONSULTER_FINANCES)) {
+            onglets.addTab("Trésorerie", new IndicateursFinanciersPanel());
+        }
         onglets.addChangeListener(e -> { if (onglets.getSelectedIndex() == 1) chargerJour(); });
         zone.add(onglets, BorderLayout.CENTER);
         setContentPane(zone);
