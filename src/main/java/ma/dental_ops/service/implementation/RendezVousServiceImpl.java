@@ -4,6 +4,7 @@ import ma.dental_ops.common.enums.Droit;
 import ma.dental_ops.common.security.Session;
 import ma.dental_ops.domain.Patient;
 import ma.dental_ops.domain.RendezVous;
+import ma.dental_ops.dto.RendezVousAConfirmer;
 import ma.dental_ops.dto.RendezVousDTO;
 import ma.dental_ops.dto.RendezVousDuJour;
 import ma.dental_ops.dto.RendezVousRequestDTO;
@@ -12,7 +13,11 @@ import ma.dental_ops.repository.api.IndisponibiliteRepository;
 import ma.dental_ops.repository.api.PatientRepository;
 import ma.dental_ops.repository.api.RendezVousRepository;
 import ma.dental_ops.service.api.RendezVousService;
+import ma.dental_ops.service.shared.exception.BaseIndisponibleException;
+import ma.dental_ops.service.shared.transaction.TransactionCallback;
+import ma.dental_ops.service.shared.transaction.TransactionManager;
 
+import java.sql.Connection;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -30,18 +35,27 @@ public class RendezVousServiceImpl implements RendezVousService {
 
     private final RendezVousRepository rendezVousRepository;
     private final PatientRepository patientRepository;
-    /** US-04 / CA-16 : peut être null (aucun contrôle d'indisponibilité). */
     private final IndisponibiliteRepository indisponibiliteRepository;
-
-    public RendezVousServiceImpl(RendezVousRepository rendezVousRepository, PatientRepository patientRepository) {
-        this(rendezVousRepository, patientRepository, null);
-    }
+    private final TransactionManager transactionManager;
 
     public RendezVousServiceImpl(RendezVousRepository rendezVousRepository, PatientRepository patientRepository,
-                                 IndisponibiliteRepository indisponibiliteRepository) {
+                                 IndisponibiliteRepository indisponibiliteRepository,
+                                 TransactionManager transactionManager) {
         this.rendezVousRepository = Objects.requireNonNull(rendezVousRepository);
         this.patientRepository = Objects.requireNonNull(patientRepository);
-        this.indisponibiliteRepository = indisponibiliteRepository;
+        this.indisponibiliteRepository = Objects.requireNonNull(indisponibiliteRepository);
+        this.transactionManager = Objects.requireNonNull(transactionManager);
+    }
+
+    /**
+     * CA-18 : exécute l'action dans une transaction, planning verrouillé. Deux réservations
+     * simultanées passent donc l'une après l'autre ; un refus (exception) annule tout.
+     */
+    private RendezVous avecPlanningVerrouille(TransactionCallback<RendezVous> action) {
+        return transactionManager.executeInTransaction(connection -> {
+            rendezVousRepository.verrouillerPlanning(connection);
+            return action.execute(connection);
+        });
     }
 
     @Override
@@ -54,28 +68,31 @@ public class RendezVousServiceImpl implements RendezVousService {
             LocalDate date = demande.getDate();
             LocalTime heure = validerCreneau(date, demande.getHeure());
 
-            // Le patient doit exister et ne pas être archivé
-            Patient patient = patientRepository.findById(demande.getPatientId());
-            if (patient == null) {
-                return ResponseDTO.echec("Patient introuvable.");
-            }
-            if (patient.isArchive()) {
-                return ResponseDTO.echec("Ce patient est archivé : impossible de lui donner un rendez-vous.");
-            }
+            RendezVous rdv = avecPlanningVerrouille(connection -> {
+                // Le patient doit exister et ne pas être archivé
+                Patient patient = patientRepository.findById(demande.getPatientId());
+                if (patient == null) {
+                    throw new IllegalArgumentException("Patient introuvable.");
+                }
+                if (patient.isArchive()) {
+                    throw new IllegalStateException(
+                            "Ce patient est archivé : impossible de lui donner un rendez-vous.");
+                }
 
-            // Pas de chevauchement avec un autre RDV (CA-18)
-            verifierChevauchement(date, heure, null);
-            verifierDisponibilite(date, heure);
+                // Pas de chevauchement avec un autre RDV (CA-18) ni une indisponibilité (CA-16)
+                verifierChevauchement(date, heure, null, connection);
+                verifierDisponibilite(date, heure);
 
-            RendezVous rdv = RendezVous.builder()
-                    .patientId(demande.getPatientId())
-                    .dateRendezVous(date)
-                    .heureRendezVous(heure)
-                    .statut("PLANIFIE")
-                    .build();
-            rdv = rendezVousRepository.save(rdv);
+                return rendezVousRepository.save(RendezVous.builder()
+                        .patientId(demande.getPatientId())
+                        .dateRendezVous(date)
+                        .heureRendezVous(heure)
+                        .statut("PLANIFIE")
+                        .build(), connection);
+            });
             return ResponseDTO.succes(versDTO(rdv), "Rendez-vous planifié le " + date + " à " + heure + ".");
         } catch (RuntimeException e) {
+            BaseIndisponibleException.siPanne(e);
             return ResponseDTO.echec(e.getMessage());
         }
     }
@@ -84,22 +101,26 @@ public class RendezVousServiceImpl implements RendezVousService {
     public ResponseDTO<RendezVousDTO> deplacerRdv(Long rdvId, RendezVousRequestDTO nouveauCreneau) {
         try {
             Session.getInstance().exiger(Droit.GERER_AGENDA);
-            RendezVous rdv = trouverModifiable(rdvId);
             if (nouveauCreneau == null) {
                 return ResponseDTO.echec("La date et l'heure sont obligatoires.");
             }
             LocalDate date = nouveauCreneau.getDate();
             LocalTime heure = validerCreneau(date, nouveauCreneau.getHeure());
 
-            // On ignore le RDV lui-même : il libère son ancien créneau
-            verifierChevauchement(date, heure, rdv.getIdRendezVous());
-            verifierDisponibilite(date, heure);
+            RendezVous rdv = avecPlanningVerrouille(connection -> {
+                RendezVous existant = trouverModifiable(rdvId, connection);
+                // On ignore le RDV lui-même : il libère son ancien créneau
+                verifierChevauchement(date, heure, existant.getIdRendezVous(), connection);
+                verifierDisponibilite(date, heure);
 
-            rdv.setDateRendezVous(date);
-            rdv.setHeureRendezVous(heure);
-            rendezVousRepository.update(rdv);
+                existant.setDateRendezVous(date);
+                existant.setHeureRendezVous(heure);
+                rendezVousRepository.update(existant, connection);
+                return existant;
+            });
             return ResponseDTO.succes(versDTO(rdv), "Rendez-vous déplacé au " + date + " à " + heure + ".");
         } catch (RuntimeException e) {
+            BaseIndisponibleException.siPanne(e);
             return ResponseDTO.echec(e.getMessage());
         }
     }
@@ -121,24 +142,37 @@ public class RendezVousServiceImpl implements RendezVousService {
         return List.copyOf(rendezVousRepository.findAgendaDuJour(date));
     }
 
+    @Override
+    public List<RendezVousAConfirmer> getRendezVousAConfirmer() {
+        Session.getInstance().exiger(Droit.GERER_AGENDA);
+        LocalDateTime maintenant = LocalDateTime.now();
+        return rendezVousRepository.findAConfirmer(maintenant.toLocalDate()).stream()
+                .filter(r -> !LocalDateTime.of(r.date(), r.heure()).isBefore(maintenant))
+                .toList();
+    }
+
     private ResponseDTO<RendezVousDTO> changerStatut(Long rdvId, String statut, String message) {
         try {
             Session.getInstance().exiger(Droit.GERER_AGENDA);
-            RendezVous rdv = trouverModifiable(rdvId);
-            rdv.setStatut(statut);
-            rendezVousRepository.update(rdv);
+            RendezVous rdv = avecPlanningVerrouille(connection -> {
+                RendezVous existant = trouverModifiable(rdvId, connection);
+                existant.setStatut(statut);
+                rendezVousRepository.update(existant, connection);
+                return existant;
+            });
             return ResponseDTO.succes(versDTO(rdv), message);
         } catch (RuntimeException e) {
+            BaseIndisponibleException.siPanne(e);
             return ResponseDTO.echec(e.getMessage());
         }
     }
 
     // Seuls les RDV encore à venir (planifiés ou confirmés) peuvent être déplacés, confirmés ou annulés.
-    private RendezVous trouverModifiable(Long rdvId) {
+    private RendezVous trouverModifiable(Long rdvId, Connection connection) {
         if (rdvId == null || rdvId <= 0) {
             throw new IllegalArgumentException("Identifiant de rendez-vous invalide.");
         }
-        RendezVous rdv = rendezVousRepository.findById(rdvId);
+        RendezVous rdv = rendezVousRepository.findById(rdvId, connection);
         if (rdv == null) {
             throw new IllegalArgumentException("Rendez-vous introuvable.");
         }
@@ -165,15 +199,15 @@ public class RendezVousServiceImpl implements RendezVousService {
     }
 
     // Deux RDV de DUREE_MINUTES se chevauchent si leurs débuts sont à moins de DUREE_MINUTES d'écart.
-    private void verifierChevauchement(LocalDate date, LocalTime heure, Long rdvIgnore) {
-        for (RendezVous existant : rendezVousRepository.findActifsDuJour(date)) {
+    private void verifierChevauchement(LocalDate date, LocalTime heure, Long rdvIgnore, Connection connection) {
+        for (RendezVous existant : rendezVousRepository.findActifsDuJour(date, connection)) {
             if (existant.getIdRendezVous().equals(rdvIgnore)) {
                 continue;
             }
             long ecart = Math.abs(Duration.between(existant.getHeureRendezVous(), heure).toMinutes());
             if (ecart < DUREE_MINUTES) {
                 LocalTime debut = existant.getHeureRendezVous();
-                throw new IllegalStateException("Créneau déjà occupé : un rendez-vous existe de "
+                throw new IllegalStateException("Le créneau est déjà occupé pour ce médecin. Un rendez-vous existe de "
                         + debut + " à " + debut.plusMinutes(DUREE_MINUTES) + ".");
             }
         }
@@ -181,9 +215,6 @@ public class RendezVousServiceImpl implements RendezVousService {
 
     // US-04 / CA-16 : aucun rendez-vous pendant une indisponibilité du médecin.
     private void verifierDisponibilite(LocalDate date, LocalTime heure) {
-        if (indisponibiliteRepository == null) {
-            return;
-        }
         LocalDateTime debut = LocalDateTime.of(date, heure);
         if (indisponibiliteRepository.existeChevauchement(debut, debut.plusMinutes(DUREE_MINUTES))) {
             throw new IllegalStateException("Le médecin est indisponible sur ce créneau.");

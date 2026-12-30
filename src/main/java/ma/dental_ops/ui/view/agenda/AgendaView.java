@@ -86,7 +86,7 @@ public class AgendaView extends JFrame {
         suivant.addActionListener(e -> decaler(1));
         libellePeriode.setFont(Charte.TEXTE_GRAS);
         libellePeriode.setForeground(Charte.TEXTE);
-        libellePeriode.setPreferredSize(new Dimension(260, 38));
+        libellePeriode.setPreferredSize(new Dimension(220, 38));
         nav.add(precedent, BorderLayout.WEST);
         nav.add(libellePeriode, BorderLayout.CENTER);
         nav.add(suivant, BorderLayout.EAST);
@@ -152,7 +152,7 @@ public class AgendaView extends JFrame {
             Object[] st = StylesAgenda.statut(s);
             lignes.add(pastille((Color) st[1], (String) st[2]));
         }
-        lignes.add(pastille(StylesAgenda.HACHURES, "Indisponible"));
+        lignes.add(pastille(StylesAgenda.hachures(), "Indisponible"));
         legende.add(lignes, BorderLayout.CENTER);
         limiter(legende, 150);
 
@@ -373,7 +373,8 @@ public class AgendaView extends JFrame {
             setContentAreaFilled(false);
             setBorderPainted(false);
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            setPreferredSize(new Dimension(96, 32));
+            setMargin(new Insets(0, 4, 0, 4));
+            setPreferredSize(new Dimension(80, 32));
         }
 
         @Override

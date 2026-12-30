@@ -29,10 +29,11 @@ creera un nouveau patient et un RDV a la date de presentation.
 | --- | --- | --- |
 | medecin | Medecin123! | Medecin |
 | secretaire | Secretaire123! | Secretaire |
+| admin | Admin123! | Administrateur |
 | inactif | Inactif123! | Compte inactif, connexion refusee |
 
 Ces mots de passe sont ceux des comptes fictifs du seed ; ils sont distincts du
-secret MySQL genere. Aucun role ADMINISTRATEUR n'est cree.
+secret MySQL genere.
 
 ## Arret et reprise
 

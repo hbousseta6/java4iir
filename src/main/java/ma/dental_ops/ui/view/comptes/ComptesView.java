@@ -23,7 +23,7 @@ import java.awt.event.MouseEvent;
 import java.util.Locale;
 
 /**
- * Écran E-12 (médecin) : comptes du cabinet et paramètres du cabinet,
+ * Écran E-12 (administrateur) : comptes du cabinet et paramètres du cabinet,
  * dans le style des maquettes (en-tête, carte liste, badges, actions par ligne).
  */
 public class ComptesView extends JFrame {
@@ -50,6 +50,7 @@ public class ComptesView extends JFrame {
     private final JLabel resume = new JLabel(" ");
     private final JPanel carteCabinet = new JPanel();
     private final JLabel statActifs = valeurStat();
+    private final JLabel statAdmins = valeurStat();
     private final JLabel statMedecins = valeurStat();
     private final JLabel statSecretaires = valeurStat();
 
@@ -62,7 +63,7 @@ public class ComptesView extends JFrame {
 
         BoutonCharte nouveau = Charte.boutonPrincipal("Nouveau compte", IconeCharte.Type.PLUS);
         nouveau.addActionListener(e -> nouveauCompte());
-        add(Charte.enTete(IconeCharte.Type.UTILISATEURS, "Comptes et paramètres",
+        add(Charte.enTete(IconeCharte.Type.COMPTES, "Comptes et paramètres",
                 "Gérez les comptes du cabinet, leurs rôles et les informations du cabinet", nouveau), BorderLayout.NORTH);
 
         JPanel centre = new JPanel(new BorderLayout(20, 0));
@@ -107,10 +108,15 @@ public class ComptesView extends JFrame {
         table.getColumnModel().getColumn(3).setCellRenderer(new RenduBadge(true));
         table.getColumnModel().getColumn(4).setCellRenderer(new RenduBadge(false));
         table.getColumnModel().getColumn(COL_ACTIONS).setCellRenderer(new RenduActions());
-        int[] largeurs = {250, 220, 130, 120, 120, 140};
+        int[] largeurs = {250, 210, 120, 150, 120, 140};
         for (int i = 0; i < largeurs.length; i++) {
             table.getColumnModel().getColumn(i).setPreferredWidth(largeurs[i]);
         }
+        // Le nom, le rôle, le statut et les trois actions restent entiers dans une fenêtre étroite
+        table.getColumnModel().getColumn(0).setMinWidth(172);
+        table.getColumnModel().getColumn(3).setMinWidth(138);
+        table.getColumnModel().getColumn(4).setMinWidth(108);
+        table.getColumnModel().getColumn(COL_ACTIONS).setMinWidth(134);
         tri.setSortable(COL_ACTIONS, false);
         table.addMouseListener(new MouseAdapter() {
             @Override
@@ -142,7 +148,7 @@ public class ComptesView extends JFrame {
         JPanel colonne = new JPanel();
         colonne.setOpaque(false);
         colonne.setLayout(new BoxLayout(colonne, BoxLayout.Y_AXIS));
-        colonne.setPreferredSize(new Dimension(320, 0));
+        colonne.setPreferredSize(new Dimension(264, 0));
 
         CartePanel cabinet = Charte.carte(20);
         cabinet.setLayout(new BorderLayout(0, 14));
@@ -162,21 +168,23 @@ public class ComptesView extends JFrame {
         CartePanel stats = Charte.carte(20);
         stats.setLayout(new BorderLayout(0, 12));
         stats.add(titreCarte(IconeCharte.Type.UTILISATEURS, "Répartition"), BorderLayout.NORTH);
-        JPanel lignes = new JPanel(new GridLayout(3, 2, 0, 10));
+        JPanel lignes = new JPanel(new GridLayout(4, 2, 0, 10));
         lignes.setOpaque(false);
         lignes.add(etiquetteStat("Comptes actifs"));
         lignes.add(statActifs);
+        lignes.add(etiquetteStat("Administrateurs"));
+        lignes.add(statAdmins);
         lignes.add(etiquetteStat("Médecins"));
         lignes.add(statMedecins);
         lignes.add(etiquetteStat("Secrétaires"));
         lignes.add(statSecretaires);
         stats.add(lignes, BorderLayout.CENTER);
-        JLabel note = new JLabel("<html>Le dernier médecin actif ne peut pas être désactivé. Les mots de passe sont hachés (BCrypt).</html>");
+        JLabel note = new JLabel("<html>Le dernier administrateur et le dernier médecin actifs ne peuvent pas être désactivés. Les mots de passe sont hachés (BCrypt).</html>");
         note.setFont(Charte.PETIT);
         note.setForeground(Charte.TEXTE_SECONDAIRE);
         stats.add(note, BorderLayout.SOUTH);
         stats.setAlignmentX(Component.LEFT_ALIGNMENT);
-        stats.setMaximumSize(new Dimension(Integer.MAX_VALUE, 230));
+        stats.setMaximumSize(new Dimension(Integer.MAX_VALUE, 280));
 
         colonne.add(cabinet);
         colonne.add(Box.createVerticalStrut(18));
@@ -190,7 +198,7 @@ public class ComptesView extends JFrame {
     private void charger() {
         try {
             modele.setComptes(controller.listerComptes());
-            int actifs = 0, medecins = 0, secretaires = 0;
+            int actifs = 0, admins = 0, medecins = 0, secretaires = 0;
             for (int i = 0; i < modele.getRowCount(); i++) {
                 UtilisateurDto c = modele.getCompte(i);
                 if (c.actif()) {
@@ -200,10 +208,13 @@ public class ComptesView extends JFrame {
                     medecins++;
                 } else if (c.role() == StatutUtilisateur.SECRETAIRE) {
                     secretaires++;
+                } else if (c.role() == StatutUtilisateur.ADMINISTRATEUR) {
+                    admins++;
                 }
             }
             resume.setText(modele.getRowCount() + " comptes · " + actifs + " actifs");
             statActifs.setText(actifs + " / " + modele.getRowCount());
+            statAdmins.setText(String.valueOf(admins));
             statMedecins.setText(String.valueOf(medecins));
             statSecretaires.setText(String.valueOf(secretaires));
         } catch (RuntimeException erreur) {
@@ -349,7 +360,7 @@ public class ComptesView extends JFrame {
             }
             int d = 36, x = 14, y = (getHeight() - d) / 2;
             boolean actif = compte.actif();
-            g2.setColor(actif ? new Color(0xCDEDEF) : Charte.GRIS_CLAIR);
+            g2.setColor(actif ? Charte.TURQUOISE_CLAIR : Charte.GRIS_CLAIR);
             g2.fillOval(x, y, d, d);
             g2.setColor(actif ? Charte.PETROLE : Charte.TEXTE_SECONDAIRE);
             g2.setFont(Charte.PETIT_GRAS);
@@ -385,12 +396,16 @@ public class ComptesView extends JFrame {
         public Component getTableCellRendererComponent(JTable t, Object v, boolean s, boolean f, int row, int col) {
             UtilisateurDto c = modele.getCompte(t.convertRowIndexToModel(row));
             if (role) {
-                boolean medecin = c.role() == StatutUtilisateur.MEDECIN;
-                badge.configurer(UtilisateurTableModel.libelle(c.role()),
-                        medecin ? Charte.TURQUOISE_CLAIR : Charte.BLEU_CLAIR,
-                        medecin ? Charte.PETROLE : Charte.BLEU.darker());
+                String libelle = UtilisateurTableModel.libelle(c.role());
+                if (c.role() == StatutUtilisateur.ADMINISTRATEUR) {
+                    badge.configurer(libelle, Charte.ORANGE_CLAIR, Charte.fonce(Charte.ORANGE));
+                } else if (c.role() == StatutUtilisateur.MEDECIN) {
+                    badge.configurer(libelle, Charte.TURQUOISE_CLAIR, Charte.PETROLE);
+                } else {
+                    badge.configurer(libelle, Charte.BLEU_CLAIR, Charte.fonce(Charte.BLEU));
+                }
             } else if (c.actif()) {
-                badge.configurer("Actif", Charte.VERT_CLAIR, Charte.VERT.darker());
+                badge.configurer("Actif", Charte.VERT_CLAIR, Charte.fonce(Charte.VERT));
             } else {
                 badge.configurer("Désactivé", Charte.GRIS_CLAIR, Charte.TEXTE_SECONDAIRE);
             }

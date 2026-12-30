@@ -16,8 +16,9 @@ import java.util.Set;
  * <ul>
  *   <li>La secrétaire gère l'accueil, l'agenda et la caisse.</li>
  *   <li>Le médecin gère le suivi clinique et les charges, consulte
- *       seulement la facturation (PV-07), et administre le cabinet :
- *       comptes, rôles et paramètres (US-18). Il n'y a pas de rôle administrateur.</li>
+ *       seulement la facturation (PV-07).</li>
+ *   <li>L'administrateur a tous les droits ; lui seul gère les comptes,
+ *       les rôles et les paramètres du cabinet (US-18).</li>
  * </ul>
  */
 public final class RoleDroits {
@@ -44,9 +45,10 @@ public final class RoleDroits {
                 Droit.CONSULTER_TABLEAU_BORD,
                 Droit.GERER_CHARGES,
                 Droit.GERER_REFERENTIELS,
-                Droit.GERER_UTILISATEURS,
                 Droit.DECLARER_INDISPONIBILITES
         ));
+        // Tous les droits, y compris ceux qui seront ajoutés plus tard.
+        DROITS_PAR_ROLE.put(StatutUtilisateur.ADMINISTRATEUR, EnumSet.allOf(Droit.class));
     }
 
     private RoleDroits() {

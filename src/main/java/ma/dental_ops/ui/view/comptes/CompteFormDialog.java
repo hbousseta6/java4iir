@@ -37,7 +37,7 @@ public class CompteFormDialog extends JDialog {
     private final JTextField email = Charte.champ(new JTextField(18));
     private final JTextField telephone = Charte.champ(new JTextField(18));
     private final JComboBox<StatutUtilisateur> role = new JComboBox<>(new StatutUtilisateur[]{
-            StatutUtilisateur.SECRETAIRE, StatutUtilisateur.MEDECIN});
+            StatutUtilisateur.SECRETAIRE, StatutUtilisateur.MEDECIN, StatutUtilisateur.ADMINISTRATEUR});
     private final JPasswordField motDePasse = Charte.champ(new JPasswordField(18));
     private final JPasswordField confirmation = Charte.champ(new JPasswordField(18));
     private final JTextField specialite = Charte.champ(new JTextField(18));

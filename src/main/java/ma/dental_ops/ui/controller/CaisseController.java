@@ -3,6 +3,7 @@ package ma.dental_ops.ui.controller;
 import ma.dental_ops.dto.CaisseJourDTO;
 import ma.dental_ops.dto.FactureDTO;
 import ma.dental_ops.dto.PageResult;
+import ma.dental_ops.dto.FiltreFacturesDTO;
 import ma.dental_ops.dto.PaiementDTO;
 import ma.dental_ops.dto.PaiementRequestDTO;
 import ma.dental_ops.dto.PatientSecretariatDTO;
@@ -44,6 +45,10 @@ public class CaisseController {
 
     public ResponseDTO<CaisseJourDTO> caisseDuJour(LocalDate date) {
         return service.getCaisseDuJour(date);
+    }
+
+    public ResponseDTO<PageResult<FactureDTO>> rechercherFactures(FiltreFacturesDTO filtre) {
+        return service.rechercherFactures(filtre);
     }
 
     /** Patients pour l'écran Caisse (archivés compris : ils peuvent encore devoir de l'argent). */

@@ -13,6 +13,10 @@ public class ConsultationController {
         this.service = Objects.requireNonNull(service, "service");
     }
 
+    public Consultation demarrer(Long rendezVousId) {
+        return service.demarrer(rendezVousId);
+    }
+
     public Consultation creer(Long dossierId, Long rendezVousId) {
         return service.creer(dossierId, rendezVousId);
     }

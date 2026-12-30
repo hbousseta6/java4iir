@@ -48,13 +48,13 @@ public class ShadowCardPanel extends JPanel {
         // Ombre
         for (int i = SHADOW; i > 0; i--) {
             int alpha = (int) (5 * (1 - (double) i / SHADOW)) + 1;
-            g2.setColor(new Color(30, 90, 110, alpha));
+            g2.setColor(new Color(4, 26, 33, alpha));
             g2.fillRoundRect(x - i, y - i + SHADOW_OFFSET_Y, w + i * 2, h + i * 2,
                     radius + i * 2, radius + i * 2);
         }
 
         // Carte
-        g2.setColor(new Color(255, 255, 255, 248));
+        g2.setColor(Color.WHITE);
         g2.fillRoundRect(x, y, w, h, radius * 2, radius * 2);
 
         // Bordure fine

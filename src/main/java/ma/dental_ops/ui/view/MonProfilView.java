@@ -2,19 +2,23 @@ package ma.dental_ops.ui.view;
 
 import ma.dental_ops.domain.Utilisateur;
 import ma.dental_ops.ui.controller.UtilisateurController;
+import ma.dental_ops.ui.langue.Traducteur;
+import ma.dental_ops.ui.view.application.PageApplication;
 import ma.dental_ops.ui.view.charte.Badge;
 import ma.dental_ops.ui.view.charte.CartePanel;
 import ma.dental_ops.ui.view.charte.Charte;
 import ma.dental_ops.ui.view.charte.IconeCharte;
+import ma.dental_ops.ui.view.charte.Marque;
 
 import javax.swing.*;
 import java.awt.*;
 
 /**
  * E-02 : profil de l'utilisateur connecté, aux couleurs de la charte.
- * L'identifiant et le rôle restent en lecture seule (gérés par le médecin, US-18).
+ * L'identifiant et le rôle restent en lecture seule (gérés par l'administrateur, US-18).
+ * Comme les autres écrans, il s'affiche dans la fenêtre principale, à droite du menu.
  */
-public class MonProfilView extends JDialog {
+public class MonProfilView extends JFrame {
     private final UtilisateurController controller;
     private final java.util.function.Consumer<Utilisateur> apresSauvegarde;
     private Utilisateur utilisateur;
@@ -27,106 +31,109 @@ public class MonProfilView extends JDialog {
     private final JButton modifier = Charte.boutonPrincipal("Modifier mon profil", IconeCharte.Type.CRAYON);
     private final JButton enregistrer = Charte.boutonPrincipal("Enregistrer", null);
     private final JButton annuler = Charte.boutonSecondaire("Annuler", null);
-    private final JButton fermer = Charte.boutonSecondaire("Fermer", null);
-    private final JLabel erreur = Charte.erreur();
+    private final JLabel message = PageApplication.texte(" ");
 
     private final JLabel lblNomComplet = new JLabel();
+    private final JLabel lblEmail = PageApplication.texte(" ");
     private final Initiales initiales = new Initiales();
     private final Badge badgeRole = new Badge();
 
-    public MonProfilView(Window owner, Utilisateur utilisateur, UtilisateurController controller,
+    /** @param apresSauvegarde reçoit le profil enregistré, pour mettre à jour le nom affiché ailleurs */
+    public MonProfilView(Utilisateur utilisateur, UtilisateurController controller,
                          java.util.function.Consumer<Utilisateur> apresSauvegarde) {
-        super(owner, "Mon profil", ModalityType.APPLICATION_MODAL);
+        super(Marque.titre("Mon profil"));
         this.utilisateur = utilisateur;
         this.controller = controller;
         this.apresSauvegarde = apresSauvegarde;
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-        construireFormulaire();
-        afficher(utilisateur);
-        modeEdition(false);
-        setSize(560, 480);
-        setMinimumSize(new Dimension(500, 460));
-        setLocationRelativeTo(owner);
-    }
+        Charte.fenetre(this);
+        setLayout(new BorderLayout());
 
-    private void construireFormulaire() {
-        JPanel racine = new JPanel(new BorderLayout(0, 16));
-        racine.setBackground(Charte.FOND);
-        racine.setBorder(BorderFactory.createEmptyBorder(22, 24, 20, 24));
-
-        // En-tête : initiales, nom complet et rôle
-        lblNomComplet.setFont(Charte.police(Font.BOLD, 20));
-        lblNomComplet.setForeground(Charte.PETROLE);
-        JLabel sousTitre = new JLabel("Vos informations personnelles");
-        sousTitre.setFont(Charte.SOUS_TITRE);
-        sousTitre.setForeground(Charte.TEXTE_SECONDAIRE);
-        badgeRole.setPreferredSize(new Dimension(130, 28));
-        JPanel textes = new JPanel(new GridLayout(3, 1, 0, 2));
-        textes.setOpaque(false);
-        textes.add(lblNomComplet);
-        textes.add(sousTitre);
-        JPanel ligneBadge = new JPanel(new BorderLayout());
-        ligneBadge.setOpaque(false);
-        ligneBadge.add(badgeRole, BorderLayout.WEST);
-        textes.add(ligneBadge);
-        JPanel entete = new JPanel(new BorderLayout(16, 0));
-        entete.setOpaque(false);
-        entete.add(initiales, BorderLayout.WEST);
-        entete.add(textes, BorderLayout.CENTER);
-        racine.add(entete, BorderLayout.NORTH);
-
-        // Carte du formulaire : libellé au-dessus de chaque champ
-        CartePanel carte = Charte.carte(20);
-        carte.setLayout(new GridBagLayout());
-        GridBagConstraints c = new GridBagConstraints();
-        c.fill = GridBagConstraints.HORIZONTAL;
-        c.weightx = 0.5;
-        c.anchor = GridBagConstraints.NORTHWEST;
-        ajouterChamp(carte, c, 0, 0, "Nom *", nom);
-        ajouterChamp(carte, c, 1, 0, "Prénom *", prenom);
-        ajouterChamp(carte, c, 0, 2, "Téléphone", telephone);
-        ajouterChamp(carte, c, 1, 2, "Identifiant", login);
-        ajouterChamp(carte, c, 0, 4, "Rôle", role);
-        c.gridx = 0;
-        c.gridy = 6;
-        c.gridwidth = 2;
-        c.weighty = 1;
-        c.insets = new Insets(4, 0, 0, 0);
-        carte.add(erreur, c);
-
-        JLabel note = new JLabel("L'identifiant et le rôle sont gérés par le médecin (Comptes et paramètres).");
-        note.setFont(Charte.PETIT);
-        note.setForeground(Charte.TEXTE_SECONDAIRE);
-        JPanel centre = new JPanel(new BorderLayout(0, 8));
-        centre.setOpaque(false);
-        centre.add(carte, BorderLayout.CENTER);
-        centre.add(note, BorderLayout.SOUTH);
-        racine.add(centre, BorderLayout.CENTER);
-
-        login.setEditable(false);
-        role.setEditable(false);
-        lectureSeule(login);
-        lectureSeule(role);
-
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
-        actions.setOpaque(false);
-        actions.add(fermer);
-        actions.add(annuler);
-        actions.add(enregistrer);
-        actions.add(modifier);
-        racine.add(actions, BorderLayout.SOUTH);
+        add(Charte.enTete(IconeCharte.Type.UTILISATEUR, "Mon profil", "Vos informations personnelles",
+                annuler, enregistrer, modifier), BorderLayout.NORTH);
+        JPanel page = PageApplication.colonne();
+        page.add(PageApplication.aGauche(message));
+        page.add(Box.createVerticalStrut(10));
+        page.add(PageApplication.aGauche(carteIdentite()));
+        page.add(Box.createVerticalStrut(20));
+        page.add(PageApplication.aGauche(carteFormulaire()));
+        add(PageApplication.defilement(page), BorderLayout.CENTER);
 
         modifier.addActionListener(e -> {
             modeEdition(true);
             nom.requestFocusInWindow();
         });
         annuler.addActionListener(e -> {
-            afficher(utilisateur);
+            afficher(this.utilisateur);
             modeEdition(false);
         });
         enregistrer.addActionListener(e -> sauvegarder());
-        fermer.addActionListener(e -> dispose());
-        setContentPane(racine);
+        for (JTextField champ : new JTextField[]{nom, prenom, telephone}) {
+            champ.addActionListener(e -> sauvegarder());   // touche Entrée
+        }
+
+        afficher(utilisateur);
+        modeEdition(false);
+        setSize(1000, 680);
+        setLocationRelativeTo(null);
+    }
+
+    /** Initiales, nom complet, rôle et e-mail. */
+    private JComponent carteIdentite() {
+        lblNomComplet.setFont(Charte.police(Font.BOLD, 20));
+        lblNomComplet.setForeground(Charte.PETROLE);
+        badgeRole.setPreferredSize(new Dimension(150, 28));
+        JPanel ligneNom = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        ligneNom.setOpaque(false);
+        ligneNom.add(lblNomComplet);
+        ligneNom.add(badgeRole);
+        JPanel textes = new JPanel(new GridLayout(2, 1, 0, 2));
+        textes.setOpaque(false);
+        textes.add(ligneNom);
+        textes.add(lblEmail);
+        JPanel centre = new JPanel(new GridBagLayout());
+        centre.setOpaque(false);
+        GridBagConstraints c = new GridBagConstraints();
+        c.weightx = 1;
+        c.fill = GridBagConstraints.HORIZONTAL;
+        centre.add(textes, c);
+
+        CartePanel carte = Charte.carte(22);
+        carte.setLayout(new BorderLayout(18, 0));
+        carte.add(initiales, BorderLayout.WEST);
+        carte.add(centre, BorderLayout.CENTER);
+        return carte;
+    }
+
+    /** Libellé au-dessus de chaque champ, sur deux colonnes. */
+    private JComponent carteFormulaire() {
+        JPanel champs = new JPanel(new GridBagLayout());
+        champs.setOpaque(false);
+        GridBagConstraints c = new GridBagConstraints();
+        c.fill = GridBagConstraints.HORIZONTAL;
+        c.weightx = 0.5;
+        c.anchor = GridBagConstraints.NORTHWEST;
+        ajouterChamp(champs, c, 0, 0, "Nom *", nom);
+        ajouterChamp(champs, c, 1, 0, "Prénom *", prenom);
+        ajouterChamp(champs, c, 0, 2, "Téléphone", telephone);
+        ajouterChamp(champs, c, 1, 2, "Identifiant", login);
+        ajouterChamp(champs, c, 0, 4, "Rôle", role);
+
+        login.setEditable(false);
+        role.setEditable(false);
+        lectureSeule(login);
+        lectureSeule(role);
+
+        JLabel note = new JLabel("L'identifiant et le rôle sont gérés par l'administrateur (Comptes et paramètres).");
+        note.setFont(Charte.PETIT);
+        note.setForeground(Charte.TEXTE_SECONDAIRE);
+
+        CartePanel carte = Charte.carte(22);
+        carte.setLayout(new BorderLayout(0, 16));
+        carte.add(PageApplication.titreCarte(IconeCharte.Type.INFO, "Informations"), BorderLayout.NORTH);
+        carte.add(champs, BorderLayout.CENTER);
+        carte.add(note, BorderLayout.SOUTH);
+        return carte;
     }
 
     private static void ajouterChamp(JPanel carte, GridBagConstraints c, int x, int y, String libelle, JTextField champ) {
@@ -156,14 +163,16 @@ public class MonProfilView extends JDialog {
         String libelleRole = u.getStatutUtilisateur() == null ? "" : switch (u.getStatutUtilisateur()) {
             case MEDECIN -> "Médecin";
             case SECRETAIRE -> "Secrétaire";
+            case ADMINISTRATEUR -> "Administrateur";
         };
-        role.setText(libelleRole);
+        role.setText(Traducteur.t(libelleRole));
         String complet = ((u.getPrenomUtilisateur() == null ? "" : u.getPrenomUtilisateur()) + " "
                 + (u.getNomUtilisateur() == null ? "" : u.getNomUtilisateur())).trim();
         lblNomComplet.setText(complet.isEmpty() ? u.getLogin() : complet);
+        lblEmail.setText(u.getEmail() == null || u.getEmail().isBlank() ? " " : u.getEmail());
         initiales.setTexte(initiales(u));
-        badgeRole.configurer(libelleRole, Charte.TURQUOISE_CLAIR, Charte.PETROLE).ligne(false, Charte.FOND);
-        erreur.setText(" ");
+        badgeRole.configurer(libelleRole, Charte.TURQUOISE_CLAIR, Charte.PETROLE).ligne(false, Charte.BLANC);
+        badgeRole.repaint();
     }
 
     private static String initiales(Utilisateur u) {
@@ -181,16 +190,19 @@ public class MonProfilView extends JDialog {
             champ.setBackground(edition ? Charte.BLANC : Charte.FOND);
         }
         modifier.setVisible(!edition);
-        fermer.setVisible(!edition);
         enregistrer.setVisible(edition);
         annuler.setVisible(edition);
-        getRootPane().setDefaultButton(edition ? (JButton) enregistrer : null);
-        erreur.setText(" ");
+        message(" ", false);
+    }
+
+    private void message(String texte, boolean erreur) {
+        message.setText(texte);
+        message.setForeground(erreur ? Charte.ROUGE : Charte.VERT);
     }
 
     private void sauvegarder() {
         if (nom.getText().isBlank() || prenom.getText().isBlank()) {
-            erreur.setText("Le nom et le prénom sont obligatoires.");
+            message("Le nom et le prénom sont obligatoires.", true);
             return;
         }
         try {
@@ -199,9 +211,9 @@ public class MonProfilView extends JDialog {
             apresSauvegarde.accept(utilisateur);
             afficher(utilisateur);
             modeEdition(false);
-            JOptionPane.showMessageDialog(this, "Profil enregistré.", "Succès", JOptionPane.INFORMATION_MESSAGE);
+            message("Profil enregistré.", false);
         } catch (RuntimeException ex) {
-            erreur.setText(ex.getMessage());
+            message(ex.getMessage(), true);
         }
     }
 

@@ -3,6 +3,7 @@ package ma.dental_ops.ui.view.charte;
 import javax.swing.Icon;
 import java.awt.*;
 import java.awt.geom.Arc2D;
+import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
@@ -12,7 +13,8 @@ public class IconeCharte implements Icon {
 
     public enum Type { CALENDRIER, UTILISATEURS, PLUS, CRAYON, CLE, ALIMENTATION, REGLAGES, RECHERCHE, CHEVRON_GAUCHE, CHEVRON_DROITE, CORBEILLE, BATIMENT, HORLOGE,
         MAISON, DENT, DOCUMENT, PRESSE_PAPIERS, LISTE, FACTURE, PORTEFEUILLE, GRAPHIQUE, TENDANCE, UTILISATEUR, LIVRE,
-        FLECHE_DROITE, FLECHE_HAUT, FLECHE_BAS, CHEVRON_BAS }
+        FLECHE_DROITE, FLECHE_HAUT, FLECHE_BAS, CHEVRON_BAS,
+        CURSEURS, INFO, ENVELOPPE, TELEPHONE, COMPTES, GLOBE, CLOCHE }
 
     private final Type type;
     private final int taille;
@@ -44,6 +46,16 @@ public class IconeCharte implements Icon {
         g2.setColor(couleur);
         g2.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         switch (type) {
+            case CLOCHE -> {
+                Path2D p = new Path2D.Double();
+                p.moveTo(4, 17);
+                p.curveTo(6, 15, 6, 13, 6, 10);
+                p.curveTo(6, 2, 18, 2, 18, 10);
+                p.curveTo(18, 13, 18, 15, 20, 17);
+                p.closePath();
+                g2.draw(p);
+                g2.draw(new Arc2D.Double(9.5, 17, 5, 4, 180, 180, Arc2D.OPEN));
+            }
             case CALENDRIER -> {
                 g2.draw(new RoundRectangle2D.Double(3, 5, 18, 16, 4, 4));
                 g2.drawLine(3, 10, 21, 10);
@@ -84,12 +96,19 @@ public class IconeCharte implements Icon {
                 g2.drawLine(12, 3, 12, 12);
             }
             case REGLAGES -> {
-                g2.draw(new Ellipse2D.Double(8.5, 8.5, 7, 7));
-                for (int i = 0; i < 8; i++) {
-                    double a = Math.toRadians(i * 45);
-                    g2.drawLine((int) Math.round(12 + Math.cos(a) * 6.5), (int) Math.round(12 + Math.sin(a) * 6.5),
-                            (int) Math.round(12 + Math.cos(a) * 9.5), (int) Math.round(12 + Math.sin(a) * 9.5));
-                }
+                g2.draw(engrenage(12, 12, 9.6, 7.1, 8));
+                g2.draw(new Ellipse2D.Double(9, 9, 6, 6));
+            }
+            case COMPTES -> {
+                // Un utilisateur et un engrenage : les comptes et leurs réglages
+                g2.draw(new Ellipse2D.Double(5, 3, 7.6, 7.6));
+                Path2D epaules = new Path2D.Double();
+                epaules.moveTo(2, 20.5);
+                epaules.curveTo(2, 16.5, 4.6, 14.2, 9, 14.2);
+                g2.draw(epaules);
+                Area roue = new Area(engrenage(17, 16.5, 6.3, 4.6, 8));
+                roue.subtract(new Area(new Ellipse2D.Double(14.9, 14.4, 4.2, 4.2)));
+                g2.fill(roue);
             }
             case RECHERCHE -> {
                 g2.draw(new Ellipse2D.Double(4, 4, 12, 12));
@@ -252,6 +271,34 @@ public class IconeCharte implements Icon {
                 g2.drawLine(6, 9, 12, 15);
                 g2.drawLine(12, 15, 18, 9);
             }
+            case CURSEURS -> {
+                int[] boutons = {15, 8, 13};
+                for (int i = 0; i < 3; i++) {
+                    int yl = 6 + i * 6;
+                    g2.drawLine(3, yl, boutons[i] - 3, yl);
+                    g2.drawLine(boutons[i] + 3, yl, 21, yl);
+                    g2.draw(new Ellipse2D.Double(boutons[i] - 2.5, yl - 2.5, 5, 5));
+                }
+            }
+            case INFO -> {
+                g2.draw(new Ellipse2D.Double(3, 3, 18, 18));
+                g2.drawLine(12, 11, 12, 16);
+                g2.fill(new Ellipse2D.Double(10.7, 6.7, 2.6, 2.6));
+            }
+            case ENVELOPPE -> {
+                g2.draw(new RoundRectangle2D.Double(3, 5, 18, 14, 3, 3));
+                g2.drawLine(4, 7, 12, 13);
+                g2.drawLine(12, 13, 20, 7);
+            }
+            case TELEPHONE -> {
+                g2.draw(new RoundRectangle2D.Double(7, 2.5, 10, 19, 3, 3));
+                g2.drawLine(11, 18, 13, 18);
+            }
+            case GLOBE -> {
+                g2.draw(new Ellipse2D.Double(3, 3, 18, 18));
+                g2.draw(new Ellipse2D.Double(8, 3, 8, 18));
+                g2.drawLine(3, 12, 21, 12);
+            }
             case HORLOGE -> {
                 g2.draw(new Ellipse2D.Double(3, 3, 18, 18));
                 g2.drawLine(12, 7, 12, 12);
@@ -259,5 +306,26 @@ public class IconeCharte implements Icon {
             }
         }
         g2.dispose();
+    }
+
+    /** Contour d'une roue dentée : {@code dents} dents entre le rayon {@code creux} et le rayon {@code sommet}. */
+    private static Path2D engrenage(double cx, double cy, double sommet, double creux, int dents) {
+        Path2D p = new Path2D.Double();
+        double pas = 2 * Math.PI / dents;
+        double[][] profil = {{-0.30, creux}, {-0.17, sommet}, {0.17, sommet}, {0.30, creux}};
+        for (int i = 0; i < dents; i++) {
+            for (double[] point : profil) {
+                double a = (i + point[0]) * pas;
+                double px = cx + Math.cos(a) * point[1];
+                double py = cy + Math.sin(a) * point[1];
+                if (p.getCurrentPoint() == null) {
+                    p.moveTo(px, py);
+                } else {
+                    p.lineTo(px, py);
+                }
+            }
+        }
+        p.closePath();
+        return p;
     }
 }

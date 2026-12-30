@@ -1,5 +1,46 @@
 # SCRUM-98 : campagne de tests BF / BNF et bilan
 
+Deux campagnes : celle du **30/12/2026** (ci-dessous, à jour) et celle du **07/12/2026** (gardée pour l'historique).
+
+## Campagne du 30/12/2026
+
+Code testé : `main` (commit `4497fdf`) + compléments SCRUM-72, 92, 98, 105, 106 et 124.
+Environnement : Linux, JDK 25, MySQL 8.0.46 (bases jetables), H2 2.2.220 en mémoire.
+Les classes ont été compilées et lancées directement avec JUnit, sans Maven.
+
+**Tous les tests automatiques passent. Les 7 échecs BNF-01 du 07/12 sont corrigés.**
+
+| Tests | Exécutés | Réussis | Échoués |
+|---|---|---|---|
+| Automatiques sans base | 259 | 259 | 0 |
+| Intégration (`*IT`, MySQL et H2) | 20 | 20 | 0 |
+| Bout en bout BF / BNF (`CampagneBfBnfIT`) | 20 | 20 | 0 |
+| **Total** | **299** | **299** | **0** |
+
+### Ce qui a été ajouté depuis le 07/12
+
+| Exigence | Ce qui est vérifié | Test | Résultat |
+|---|---|---|---|
+| BNF-01 | Chaque service refuse lui-même une action non autorisée | `CampagneBfBnfIT` | Conforme (était non conforme) |
+| CA-18 / RG-05 | Deux réservations du même créneau au même instant, 20 fois : une seule acceptée | `testCA18DeuxReservationsSimultaneesUneSeuleAcceptee` | Conforme (échouait avant le verrou) |
+| CA-30 / RG-10 | Deux paiements du solde au même instant : un seul accepté | `testCA30DeuxPaiementsSimultanesUnSeulAccepte` | Conforme |
+| CA-12 | Le médecin voit le dossier complet, la secrétaire est refusée | `testCA12LeMedecinVoitLeDossierComplet` | Conforme |
+| BF-36 | Factures filtrées par période et statut, total cohérent | `testBF36FacturesFiltreesEtPaginees` | Conforme |
+| BNF performances | Recherche sur 1 000 patients < 2 s ; indicateurs d'activité < 3 s | `testBNFPerformancesRechercheEtTableauDeBord` | Conforme : 15 ms et 41 ms |
+| MySQL arrêté | L'erreur est signalée à l'écran, qui propose « Réessayer » | `testBaseArreteeSignaleeALEcran` | Conforme |
+
+### Limites connues
+
+- La table `rendez_vous` n'a ni médecin, ni heure de fin, ni motif. L'agenda est commun au cabinet et un RDV dure
+  toujours 30 min. Le verrou porte donc sur tous les médecins à la fois.
+- « Réessayer » existe dans les écrans Rendez-vous et Caisse, pas encore dans la liste des patients.
+- La performance est mesurée sur la base locale et sur les services, pas sur l'affichage des écrans.
+- Les tests manuels M1 à M8 (partie 4) restent à faire.
+
+---
+
+## Campagne du 07/12/2026 (historique)
+
 Campagne du 07/12/2026, branche `ihssan` (commit `eed395b` + charte SCRUM-143 de la liste des patients et du menu principal).
 Environnement : Windows 11, JDK 25, MySQL 8.4 (conteneur jetable), H2 2.3.232 en mémoire.
 
@@ -77,4 +118,4 @@ puis ouvrir une session dans les tests unitaires de ces services.
   (en remplaçant `dental_ops_db` par `campagne_test`), préparer un `application.properties` qui pointe dessus,
   puis lancer la classe avec `-Ddentalsoft.config=<ce fichier>`. Le test refuse toute autre base.
 - Les autres `*IT` sur MySQL utilisent de la même façon `facturation_test`, `consultation_us08_test` et `houda_integration_test`.
-- Les `*IT` sur H2 demandent le pilote H2, absent du `pom.xml`.
+- Les `*IT` sur H2 demandent un `application.properties` avec l'URL H2 écrite dans la classe de test.

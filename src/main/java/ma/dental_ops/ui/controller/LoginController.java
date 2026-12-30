@@ -1,10 +1,13 @@
 package ma.dental_ops.ui.controller;
 
 import ma.dental_ops.common.security.AuthenticationException;
+import ma.dental_ops.config.PreferencesUtilisateur;
+import ma.dental_ops.config.ThemeConfig;
 import ma.dental_ops.domain.Utilisateur;
 import ma.dental_ops.service.api.AuthService;
 import ma.dental_ops.service.api.LoginFormValidator;
 import ma.dental_ops.service.implementation.LoginFormValidatorImpl;
+import ma.dental_ops.ui.langue.Traducteur;
 import ma.dental_ops.ui.view.LoginView;
 import ma.dental_ops.ui.view.MainView;
 
@@ -47,7 +50,7 @@ public class LoginController {
         view.onSubmit(() -> seConnecter(view));
 
         view.getForgotPasswordLink().addActionListener(e -> JOptionPane.showMessageDialog(view,
-                "Veuillez contacter le médecin du cabinet pour reinitialiser votre mot de passe.",
+                "Veuillez contacter l'administrateur du cabinet pour reinitialiser votre mot de passe.",
                 "Mot de passe oublié",
                 JOptionPane.INFORMATION_MESSAGE));
 
@@ -100,10 +103,17 @@ public class LoginController {
     }
 
     private void showMainView(Utilisateur utilisateur) {
+        // Chaque compte retrouve son thème et sa langue ; l'écran de connexion garde la charte d'origine.
+        PreferencesUtilisateur preferences = PreferencesUtilisateur.charger(utilisateur.getIdUtilisateur());
+        ThemeConfig.appliquer(preferences.theme());
+        Traducteur.appliquer(preferences.langue());
+        Traducteur.retenirPoste(preferences.langue());
         MainView mainView = new MainView(utilisateur, () -> {
             authService.logout();
+            ThemeConfig.appliquer();
             showLoginView();
         });
         mainView.setVisible(true);
+        mainView.ouvrirEcranDemarrage();
     }
 }

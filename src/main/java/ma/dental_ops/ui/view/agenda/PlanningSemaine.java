@@ -3,6 +3,7 @@ package ma.dental_ops.ui.view.agenda;
 import ma.dental_ops.dto.RendezVousDuJour;
 import ma.dental_ops.dto.agenda.IndisponibiliteDto;
 import ma.dental_ops.service.implementation.RendezVousServiceImpl;
+import ma.dental_ops.ui.langue.Traducteur;
 import ma.dental_ops.ui.view.charte.Charte;
 
 import javax.swing.*;
@@ -74,7 +75,7 @@ class PlanningSemaine extends JPanel {
 
         for (int i = 0; i < jours.size(); i++) {
             if (jours.get(i).equals(aujourdhui)) {
-                g2.setColor(new Color(0xF2FAFB));
+                g2.setColor(Charte.FOND);
                 g2.fillRect((int) (GOUTTIERE + i * lc), 0, (int) Math.ceil(lc), getHeight());
             }
         }
@@ -87,7 +88,7 @@ class PlanningSemaine extends JPanel {
             g2.setColor(Charte.TEXTE_SECONDAIRE);
             g2.drawString(String.format("%02d:00", h), 12, yy + 4);
             if (h < HEURE_FIN) {
-                g2.setColor(new Color(0xF4F7F8));
+                g2.setColor(Charte.GRIS_CLAIR);
                 int demi = yy + PX_HEURE / 2;
                 g2.drawLine(GOUTTIERE, demi, getWidth(), demi);
             }
@@ -113,18 +114,18 @@ class PlanningSemaine extends JPanel {
                 int w = (int) lc - 8;
                 int y1 = y(debut), y2 = Math.max(y(fin), y1 + 24);
                 Shape forme = new RoundRectangle2D.Double(x, y1 + 1, w, y2 - y1 - 2, 10, 10);
-                g2.setColor(StylesAgenda.GRIS_INDISPO);
+                g2.setColor(StylesAgenda.grisIndispo());
                 g2.fill(forme);
                 Shape clip = g2.getClip();
                 g2.clip(forme);
-                g2.setColor(StylesAgenda.HACHURES);
+                g2.setColor(StylesAgenda.hachures());
                 for (int d = -y2; d < w + (y2 - y1); d += 12) {
                     g2.drawLine(x + d, y2, x + d + (y2 - y1), y1);
                 }
                 g2.setClip(clip);
                 g2.setColor(Charte.TEXTE_SECONDAIRE);
                 g2.setFont(Charte.PETIT_GRAS);
-                g2.drawString("Indisponible", x + 10, y1 + 18);
+                g2.drawString(Traducteur.t("Indisponible"), x + 10, y1 + 18);
                 if (ind.motif() != null && y2 - y1 > 40) {
                     g2.setFont(Charte.PETIT);
                     g2.drawString(couper(g2, ind.motif(), w - 20), x + 10, y1 + 34);
@@ -215,8 +216,10 @@ class PlanningSemaine extends JPanel {
                 LocalDate jour = jours.get(i);
                 boolean aujourdhui = jour.equals(LocalDate.now());
                 int x = (int) (GOUTTIERE + i * lc);
-                String nom = StylesAgenda.majuscule(jour.getDayOfWeek().getDisplayName(TextStyle.FULL, StylesAgenda.FR));
-                String date = jour.getDayOfMonth() + " " + jour.getMonth().getDisplayName(TextStyle.SHORT, StylesAgenda.FR);
+                String nom = Traducteur.t(StylesAgenda.majuscule(
+                        jour.getDayOfWeek().getDisplayName(TextStyle.FULL, StylesAgenda.FR)));
+                String date = Traducteur.t(jour.getDayOfMonth() + " "
+                        + jour.getMonth().getDisplayName(TextStyle.SHORT, StylesAgenda.FR));
                 g2.setFont(Charte.PETIT_GRAS);
                 FontMetrics fm = g2.getFontMetrics();
                 g2.setColor(aujourdhui ? Charte.TURQUOISE : Charte.TEXTE);

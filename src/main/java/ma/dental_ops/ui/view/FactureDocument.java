@@ -2,6 +2,8 @@ package ma.dental_ops.ui.view;
 
 import ma.dental_ops.domain.Facture;
 import ma.dental_ops.domain.LigneFacture;
+import ma.dental_ops.dto.cabinet.CabinetDto;
+import ma.dental_ops.ui.view.charte.Marque;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.awt.print.PageFormat;
@@ -18,7 +20,17 @@ public final class FactureDocument implements Printable {
     private static final Font TEXTE = new Font("SansSerif", Font.PLAIN, 10);
     private final Facture facture;
 
-    public FactureDocument(Facture facture) { this.facture = facture; }
+    private final CabinetDto cabinet;
+
+    public FactureDocument(Facture facture) { this(facture, null); }
+
+    /** @param cabinet coordonnées en haut à droite ; null : logo seul */
+    public FactureDocument(Facture facture, CabinetDto cabinet) {
+        this.facture = facture;
+        this.cabinet = cabinet;
+    }
+
+    public Facture facture() { return facture; }
 
     public static String montant(java.math.BigDecimal valeur) {
         return new DecimalFormat("#,##0.00", DecimalFormatSymbols.getInstance(Locale.FRANCE))
@@ -94,8 +106,8 @@ public final class FactureDocument implements Printable {
             g.setColor(Color.WHITE);
             g.fillRect(0, 0, largeur, (int) format.getImageableHeight());
             g.setColor(Color.BLACK);
-            g.setFont(new Font("SansSerif", Font.BOLD, 20));
-            g.drawString("DentalSoft", 0, 24);
+            Marque.horizontal(24, false).dessiner(g, 0, 4);
+            dessinerCabinet(g, largeur);
             g.setFont(new Font("SansSerif", Font.BOLD, 14));
             g.drawString("Facture " + facture.numero(), 0, 49);
             g.setFont(TEXTE);
@@ -146,6 +158,30 @@ public final class FactureDocument implements Printable {
             return PAGE_EXISTS;
         } finally { g.dispose(); }
     }
+
+    /** Nom, adresse et contact du cabinet, alignés à droite du logo (4 lignes au plus). */
+    private void dessinerCabinet(Graphics2D g, int droite) {
+        if (cabinet == null || vide(cabinet.nom())) return;
+        int largeur = droite / 2;
+        g.setFont(new Font("SansSerif", Font.BOLD, 11));
+        droite(g, decouper(cabinet.nom(), g.getFontMetrics(), largeur).get(0), droite, 14);
+        g.setFont(new Font("SansSerif", Font.PLAIN, 9));
+        List<String> lignes = new ArrayList<>();
+        if (!vide(cabinet.adresse())) {
+            List<String> adresse = decouper(cabinet.adresse(), g.getFontMetrics(), largeur);
+            lignes.addAll(adresse.subList(0, Math.min(2, adresse.size())));
+        }
+        String contact = String.join(" · ", java.util.stream.Stream.of(cabinet.telephone(), cabinet.email())
+                .filter(v -> !vide(v)).toList());
+        if (!contact.isEmpty()) lignes.add(decouper(contact, g.getFontMetrics(), largeur).get(0));
+        int y = 26;
+        for (String ligne : lignes) {
+            droite(g, ligne.strip(), droite, y);
+            y += 11;
+        }
+    }
+
+    private static boolean vide(String texte) { return texte == null || texte.isBlank(); }
 
     private void droite(Graphics2D g, String texte, int droite, int y) {
         g.drawString(texte, droite - g.getFontMetrics().stringWidth(texte), y);

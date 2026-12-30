@@ -26,10 +26,13 @@ public class DocumentMedicalRepositoryImpl implements DocumentMedicalRepository 
     public EnTeteDocument enTete(Long consultationId, String medecinNom) {
         String sql = """
                 SELECT CONCAT(UPPER(p.nom), ' ', p.prenom) AS patient,
-                       cb.nom AS cabinet, cb.adresse, cb.telephone
+                       cb.nom AS cabinet, cb.adresse, cb.telephone,
+                       CONCAT(u.prenom_utilisateur, ' ', UPPER(u.nom_utilisateur)) AS referent
                 FROM consultation c
                 JOIN rendez_vous r ON r.id_rendez_vous = c.rendez_vous_id
                 JOIN patient p ON p.id_patient = r.patient_id
+                LEFT JOIN dossier_medical d ON d.patient_id = p.id_patient
+                LEFT JOIN utilisateur u ON u.id_utilisateur = d.medecin_id
                 LEFT JOIN cabinet cb ON cb.id_cabinet = 1
                 WHERE c.id_consultation = ?
                 """;
@@ -41,9 +44,10 @@ public class DocumentMedicalRepositoryImpl implements DocumentMedicalRepository 
                     return null;
                 }
                 String cabinet = rs.getString("cabinet");
-                return new EnTeteDocument(cabinet == null ? "DentalSoft" : cabinet,
+                return new EnTeteDocument(cabinet == null ? "Dental Soft" : cabinet,
                         rs.getString("adresse"), rs.getString("telephone"),
-                        rs.getString("patient"), medecinNom);
+                        rs.getString("patient"),
+                        medecinNom == null ? rs.getString("referent") : medecinNom);
             }
         } catch (SQLException e) {
             throw new RuntimeException("Erreur de lecture des informations du document", e);

@@ -95,7 +95,10 @@ public class SituationFinanciereView extends JDialog {
 
     /** Recharge depuis la base : les totaux sont recalculés par le service (CA-31). */
     private void charger() {
-        ResponseDTO<SituationFinanciereDTO> reponse = chargement.get();
+        new AppelService(this).lire(chargement::get, this::afficher);
+    }
+
+    private void afficher(ResponseDTO<SituationFinanciereDTO> reponse) {
         message.setText(reponse.message());
         if (!reponse.succes()) {
             message.setForeground(Charte.ROUGE);

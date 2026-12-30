@@ -8,33 +8,44 @@ import javax.swing.table.JTableHeader;
 import java.awt.*;
 
 /**
- * Charte graphique DentalSoft (dossier, §3.2) : couleurs, polices et
+ * Charte graphique Dental Soft (docs/identite-visuelle) : couleurs, polices et
  * composants communs aux écrans (en-tête, boutons, champs, tableaux, cartes, badges).
  */
 public final class Charte {
 
-    public static final Color PETROLE = new Color(0x0F5560);
-    public static final Color TURQUOISE = new Color(0x0E8C97);
-    public static final Color TURQUOISE_FONCE = new Color(0x0B7680);
-    public static final Color TURQUOISE_CLAIR = new Color(0xE0F4F5);
-    public static final Color VERT = new Color(0x2E9E6A);
-    public static final Color VERT_CLAIR = new Color(0xE3F4EC);
-    public static final Color ORANGE = new Color(0xF59E0B);
-    public static final Color ORANGE_CLAIR = new Color(0xFEF3DC);
-    public static final Color ROUGE = new Color(0xE53935);
-    public static final Color ROUGE_CLAIR = new Color(0xFDE8E7);
-    public static final Color BLEU = new Color(0x3B82F6);
-    public static final Color BLEU_CLAIR = new Color(0xE3EEFD);
-    public static final Color FOND = new Color(0xF5FAFB);
-    public static final Color TEXTE = new Color(0x0B3C49);
-    public static final Color TEXTE_SECONDAIRE = new Color(0x5E7A82);
-    public static final Color BORDURE = new Color(0xD9E7EA);
-    public static final Color GRIS_CLAIR = new Color(0xEEF2F3);
-    public static final Color BLANC = new Color(0xFFFFFF);
+    // Les couleurs dépendent du thème choisi dans « Paramètres » : elles changent avec appliquer().
+    // Un écran doit donc être reconstruit pour prendre les couleurs d'un nouveau thème.
+    public static Color PETROLE;
+    public static Color TURQUOISE;
+    public static Color TURQUOISE_FONCE;
+    public static Color TURQUOISE_CLAIR;
+    public static Color VERT;
+    public static Color VERT_CLAIR;
+    public static Color ORANGE;
+    public static Color ORANGE_CLAIR;
+    public static Color ROUGE;
+    public static Color ROUGE_CLAIR;
+    public static Color BLEU;
+    public static Color BLEU_CLAIR;
+    public static Color FOND;
+    public static Color TEXTE;
+    public static Color TEXTE_SECONDAIRE;
+    public static Color BORDURE;
+    public static Color GRIS_CLAIR;
+    /** Fond des cartes et des champs, et texte posé sur une couleur vive (foncé dans le thème sombre). */
+    public static Color BLANC;
+    /** Deuxième série des graphiques. */
+    public static Color SERIE_2;
 
-    public static final Font TITRE = police(Font.BOLD, 24);
+    private static ThemeApp theme;
+
+    static {
+        appliquer(ThemeApp.TURQUOISE);
+    }
+
+    public static final Font TITRE = Typographie.titre(24);
     public static final Font SOUS_TITRE = police(Font.PLAIN, 14);
-    public static final Font TITRE_CARTE = police(Font.BOLD, 16);
+    public static final Font TITRE_CARTE = Typographie.titre(16);
     public static final Font TEXTE_NORMAL = police(Font.PLAIN, 14);
     public static final Font TEXTE_GRAS = police(Font.BOLD, 14);
     public static final Font PETIT = police(Font.PLAIN, 12);
@@ -43,8 +54,44 @@ public final class Charte {
     private Charte() {
     }
 
+    /** Donne à la charte les couleurs du thème (à appeler par ThemeConfig, avant de créer les écrans). */
+    public static void appliquer(ThemeApp t) {
+        theme = t;
+        PETROLE = t.petrole;
+        TURQUOISE = t.accent;
+        TURQUOISE_FONCE = t.accentFonce;
+        TURQUOISE_CLAIR = t.accentClair;
+        SERIE_2 = t.serie2;
+        FOND = t.fond;
+        TEXTE = t.texte;
+        TEXTE_SECONDAIRE = t.texteSecondaire;
+        BORDURE = t.bordure;
+        GRIS_CLAIR = t.grisClair;
+        BLANC = t.surface;
+        // Les couleurs de statut gardent le même sens dans tous les thèmes.
+        boolean sombre = t.estSombre();
+        VERT = new Color(sombre ? 0x5CCB95 : 0x2E9E6A);
+        VERT_CLAIR = new Color(sombre ? 0x1C3B2E : 0xE3F4EC);
+        ORANGE = new Color(sombre ? 0xF8B84A : 0xF59E0B);
+        ORANGE_CLAIR = new Color(sombre ? 0x42331A : 0xFEF3DC);
+        ROUGE = new Color(sombre ? 0xF47B78 : 0xE53935);
+        ROUGE_CLAIR = new Color(sombre ? 0x452626 : 0xFDE8E7);
+        BLEU = new Color(sombre ? 0x7FB0FA : 0x3B82F6);
+        BLEU_CLAIR = new Color(sombre ? 0x1E3353 : 0xE3EEFD);
+    }
+
+    public static ThemeApp theme() {
+        return theme;
+    }
+
+    /** Couleur renforcée pour un texte sur fond clair ; inchangée dans le thème sombre. */
+    public static Color fonce(Color c) {
+        return theme.estSombre() ? c : c.darker();
+    }
+
+    /** Police de la marque : les grands textes en gras prennent celle des titres. */
     public static Font police(int style, int taille) {
-        return new Font("Segoe UI", style, taille);
+        return style == Font.BOLD && taille >= 20 ? Typographie.titre(taille) : Typographie.texte(style, taille);
     }
 
     // ----- en-tête d'écran -----

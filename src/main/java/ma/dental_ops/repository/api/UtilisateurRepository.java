@@ -1,5 +1,6 @@
 package ma.dental_ops.repository.api;
 
+import ma.dental_ops.common.enums.StatutUtilisateur;
 import ma.dental_ops.domain.Utilisateur;
 
 import java.sql.Connection;
@@ -47,6 +48,13 @@ public interface UtilisateurRepository extends CrudRepository<Utilisateur, Long>
 
     /** Nombre de médecins actifs (CA-05 : le dernier ne peut pas être désactivé). */
     long countMedecinsActifs();
+
+    /** Nombre d'administrateurs actifs : le dernier doit garder son rôle et son accès. */
+    default long countAdministrateursActifs() {
+        return findAllUtilisateurs().stream()
+                .filter(u -> u.isActif() && u.getStatutUtilisateur() == StatutUtilisateur.ADMINISTRATEUR)
+                .count();
+    }
 
     /** Ajoute la fiche « médecin » du compte si elle n'existe pas encore. */
     void creerProfilMedecin(Long utilisateurId, String specialite, String numeroOrdre, Connection connection);

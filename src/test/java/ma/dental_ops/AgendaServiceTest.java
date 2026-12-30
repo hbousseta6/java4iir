@@ -10,6 +10,7 @@ import ma.dental_ops.domain.Patient;
 import ma.dental_ops.domain.RendezVous;
 import ma.dental_ops.domain.Utilisateur;
 import ma.dental_ops.dto.PageResult;
+import ma.dental_ops.dto.RendezVousAConfirmer;
 import ma.dental_ops.dto.RendezVousDTO;
 import ma.dental_ops.dto.RendezVousDuJour;
 import ma.dental_ops.dto.RendezVousRequestDTO;
@@ -26,6 +27,9 @@ import ma.dental_ops.service.implementation.AgendaServiceImpl;
 import ma.dental_ops.service.implementation.IndisponibiliteValidatorImpl;
 import ma.dental_ops.service.implementation.RendezVousServiceImpl;
 import ma.dental_ops.service.shared.exception.ValidationException;
+
+import ma.dental_ops.service.shared.transaction.TransactionCallback;
+import ma.dental_ops.service.shared.transaction.TransactionManager;
 
 import java.sql.Connection;
 import java.time.LocalDate;
@@ -166,7 +170,7 @@ public class AgendaServiceTest extends TestCase {
     public void testUneIndisponibiliteBloqueLesNouveauxRendezVous() {
         service.declarerIndisponibilite(new IndisponibiliteRequest(
                 LUNDI.plusDays(1).atTime(8, 0), LUNDI.plusDays(1).atTime(12, 0), "Formation"));
-        RendezVousServiceImpl rendezVous = new RendezVousServiceImpl(rdv, new UnPatient(), indispos);
+        RendezVousServiceImpl rendezVous = new RendezVousServiceImpl(rdv, new UnPatient(), indispos, SANS_BASE);
 
         ResponseDTO<RendezVousDTO> refuse = rendezVous.planifierRdv(
                 new RendezVousRequestDTO(1L, LUNDI.plusDays(1), LocalTime.of(10, 0)));
@@ -186,7 +190,7 @@ public class AgendaServiceTest extends TestCase {
                 LUNDI.plusDays(1).atTime(8, 0), LUNDI.plusDays(1).atTime(12, 0), null));
         service.supprimerIndisponibilite(d.indisponibilite().id());
         assertTrue(indispos.lignes.isEmpty());
-        RendezVousServiceImpl rendezVous = new RendezVousServiceImpl(rdv, new UnPatient(), indispos);
+        RendezVousServiceImpl rendezVous = new RendezVousServiceImpl(rdv, new UnPatient(), indispos, SANS_BASE);
         assertTrue(rendezVous.planifierRdv(
                 new RendezVousRequestDTO(1L, LUNDI.plusDays(1), LocalTime.of(10, 0))).succes());
         try {
@@ -207,6 +211,12 @@ public class AgendaServiceTest extends TestCase {
             save(RendezVous.builder().patientId(1L).dateRendezVous(date).heureRendezVous(heure).statut(statut).build());
         }
 
+        @Override public List<RendezVousAConfirmer> findAConfirmer(LocalDate depuis) { return List.of(); }
+        @Override public void verrouillerPlanning(Connection cn) {  }
+        @Override public RendezVous save(RendezVous r, Connection cn) { return save(r); }
+        @Override public void update(RendezVous r, Connection cn) { update(r); }
+        @Override public RendezVous findById(Long id, Connection cn) { return findById(id); }
+        @Override public List<RendezVous> findActifsDuJour(LocalDate d, Connection cn) { return findActifsDuJour(d); }
         @Override public long compterRendezVous(LocalDate d, LocalDate f) { return 0; }
         @Override public long compterPatientsRecus(LocalDate d, LocalDate f) { return 0; }
         @Override public long compterRendezVousDuJour(LocalDate date) { return 0; }
@@ -226,6 +236,19 @@ public class AgendaServiceTest extends TestCase {
                     .toList();
         }
     }
+
+    /** Transaction en mémoire : exécute directement le traitement, sans connexion. */
+    private static final TransactionManager SANS_BASE = new TransactionManager() {
+        @Override public <T> T executeInTransaction(TransactionCallback<T> action) {
+            try {
+                return action.execute(null);
+            } catch (RuntimeException e) {
+                throw e;
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        }
+    };
 
     private static final class MemoireIndispo implements IndisponibiliteRepository {
         private final List<Indisponibilite> lignes = new ArrayList<>();

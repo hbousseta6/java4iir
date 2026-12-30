@@ -2,6 +2,8 @@ package ma.dental_ops.ui.view.charte;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 
@@ -12,6 +14,7 @@ public class BoutonCharte extends JButton {
 
     private final Style style;
     private boolean survol;
+    private boolean focusClavier;
 
     public BoutonCharte(String texte, IconeCharte.Type icone, Style style) {
         super(texte);
@@ -28,6 +31,21 @@ public class BoutonCharte extends JButton {
             setIcon(new IconeCharte(icone, 16, style == Style.SECONDAIRE ? Charte.PETROLE : Charte.BLANC));
         }
         setForeground(style == Style.SECONDAIRE ? Charte.PETROLE : Charte.BLANC);
+        // Repère visible seulement quand on arrive sur le bouton avec la touche Tab
+        addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusGained(FocusEvent e) {
+                focusClavier = e.getCause() == FocusEvent.Cause.TRAVERSAL_FORWARD
+                        || e.getCause() == FocusEvent.Cause.TRAVERSAL_BACKWARD;
+                repaint();
+            }
+
+            @Override
+            public void focusLost(FocusEvent e) {
+                focusClavier = false;
+                repaint();
+            }
+        });
         addMouseListener(new MouseAdapter() {
             @Override
             public void mouseEntered(MouseEvent e) {
@@ -63,6 +81,12 @@ public class BoutonCharte extends JButton {
         if (contour != null) {
             g2.setColor(contour);
             g2.drawRoundRect(0, 0, w - 1, h - 1, 12, 12);
+        }
+        if (focusClavier) {
+            g2.setColor(style == Style.SECONDAIRE ? Charte.TURQUOISE : Charte.BLANC);
+            g2.setStroke(new BasicStroke(1.6f));
+            int retrait = style == Style.SECONDAIRE ? 1 : 3;
+            g2.drawRoundRect(retrait, retrait, w - 1 - 2 * retrait, h - 1 - 2 * retrait, 12 - retrait, 12 - retrait);
         }
         g2.dispose();
         setForeground(!isEnabled() && style == Style.SECONDAIRE ? Charte.BORDURE

@@ -4,6 +4,7 @@ import ma.dental_ops.common.enums.StatutUtilisateur;
 import ma.dental_ops.domain.Utilisateur;
 import ma.dental_ops.dto.PatientRequestDTO;
 import ma.dental_ops.dto.PatientSecretariatDTO;
+import ma.dental_ops.dto.RendezVousAConfirmer;
 import ma.dental_ops.dto.RendezVousDTO;
 import ma.dental_ops.dto.RendezVousDuJour;
 import ma.dental_ops.dto.RendezVousRequestDTO;
@@ -35,6 +36,10 @@ public class RendezVousController {
 
     public List<RendezVousDuJour> agenda(LocalDate date) {
         return service.getAgenda(date);
+    }
+
+    public List<RendezVousAConfirmer> aConfirmer() {
+        return service.getRendezVousAConfirmer();
     }
 
     public ResponseDTO<RendezVousDTO> planifier(Long patientId, LocalDate date, LocalTime heure) {

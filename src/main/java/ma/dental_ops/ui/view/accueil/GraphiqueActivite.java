@@ -1,5 +1,6 @@
 package ma.dental_ops.ui.view.accueil;
 
+import ma.dental_ops.ui.langue.Traducteur;
 import ma.dental_ops.ui.view.charte.Charte;
 
 import javax.swing.JComponent;
@@ -10,9 +11,6 @@ import java.awt.*;
  * dessiné en Java 2D aux couleurs de la charte.
  */
 public class GraphiqueActivite extends JComponent {
-
-    static final Color SERIE_1 = Charte.PETROLE;
-    static final Color SERIE_2 = new Color(0x5CC8D0);
 
     private String[] mois = new String[0];
     private long[] rendezVous = new long[0];
@@ -67,7 +65,7 @@ public class GraphiqueActivite extends JComponent {
 
         if (mois.length == 0) {
             g2.setColor(Charte.TEXTE_SECONDAIRE);
-            String t = "Chargement…";
+            String t = Traducteur.t("Chargement…");
             g2.drawString(t, gauche + (largeur - fm.stringWidth(t)) / 2, haut + hauteur / 2);
             g2.dispose();
             return;
@@ -77,10 +75,11 @@ public class GraphiqueActivite extends JComponent {
         int barre = Math.max(6, Math.min(22, groupe / 4));
         for (int i = 0; i < mois.length; i++) {
             int centre = gauche + groupe * i + groupe / 2;
-            dessinerBarre(g2, centre - barre - 2, barre, rendezVous[i], plafond, haut, hauteur, SERIE_1);
-            dessinerBarre(g2, centre + 2, barre, patients[i], plafond, haut, hauteur, SERIE_2);
+            dessinerBarre(g2, centre - barre - 2, barre, rendezVous[i], plafond, haut, hauteur, Charte.PETROLE);
+            dessinerBarre(g2, centre + 2, barre, patients[i], plafond, haut, hauteur, Charte.SERIE_2);
             g2.setColor(Charte.TEXTE_SECONDAIRE);
-            g2.drawString(mois[i], centre - fm.stringWidth(mois[i]) / 2, haut + hauteur + fm.getAscent() + 8);
+            String nom = Traducteur.t(mois[i]);
+            g2.drawString(nom, centre - fm.stringWidth(nom) / 2, haut + hauteur + fm.getAscent() + 8);
         }
         g2.dispose();
     }
