@@ -233,11 +233,11 @@ public class GestionComptesServiceTest extends TestCase {
         assertEquals("Le dernier administrateur actif doit garder ce rôle.",
                 role.getErreurs().get(UtilisateurFormValidator.CHAMP_ROLE));
 
-        // Avec un deuxième administrateur, le changement de rôle est permis.
+        // Le compte global reste distinct même en présence de deux administrateurs.
         repository.ajouter("admin2", "admin2@dentalsoft.ma", StatutUtilisateur.ADMINISTRATEUR, "Admin2026");
-        service.modifierCompte(new UtilisateurUpdateRequest(
-                admin.getIdUtilisateur(), "Admin", "DentalSoft", "admin@dentalsoft.ma", null, StatutUtilisateur.MEDECIN));
-        assertEquals(1, repository.countAdministrateursActifs());
+        assertValidation(() -> service.modifierCompte(new UtilisateurUpdateRequest(
+                admin.getIdUtilisateur(), "Admin", "DentalSoft", "admin@dentalsoft.ma", null, StatutUtilisateur.MEDECIN)));
+        assertEquals(2, repository.countAdministrateursActifs());
     }
 
     public void testUnAdministrateurPeutEtreCreeSansFiche() {

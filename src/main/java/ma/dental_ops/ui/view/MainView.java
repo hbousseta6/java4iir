@@ -140,7 +140,10 @@ public class MainView extends JFrame {
 
         // Horloge de la barre de titre du tableau de bord
         mettreAJourHorloge();
-        Timer horloge = new Timer(30_000, e -> mettreAJourHorloge());
+        Timer horloge = new Timer(15_000, e -> {
+            mettreAJourHorloge();
+            verifierSession();
+        });
         horloge.start();
 
         // Les chiffres se mettent à jour quand on revient sur la fenêtre
@@ -200,26 +203,34 @@ public class MainView extends JFrame {
                     () -> afficher("Rapports financiers", () -> new RapportView(context.getBean(RapportController.class))));
         }
 
-        Section cabinet = new Section("Cabinet");
+        Section cabinet = new Section(session.peut(Droit.GERER_UTILISATEURS) ? "Administration" : "Cabinet");
         if (session.peut(Droit.CONSULTER_TABLEAU_BORD)) {
             cabinet.ajouter("Statistiques d'activité", IconeCharte.Type.TENDANCE, this::ouvrirStatistiques);
         }
-        if (peutOuvrirProfil()) {
+        if (peutOuvrirProfil() && !session.peut(Droit.GERER_UTILISATEURS)) {
             cabinet.ajouter(LIBELLE_PROFIL, IconeCharte.Type.UTILISATEUR, this::ouvrirProfil);
         }
         if (session.peut(Droit.GERER_UTILISATEURS)) {
-            cabinet.ajouter("Comptes et paramètres", IconeCharte.Type.COMPTES, this::ouvrirComptes);
+            cabinet.ajouter("Cabinets", IconeCharte.Type.BATIMENT,
+                    () -> afficher("Cabinets", () -> administration().cabinets(this::ouvrirUtilisateurs)));
+            cabinet.ajouter("Utilisateurs", IconeCharte.Type.COMPTES, this::ouvrirComptes);
+            cabinet.ajouter("Journal d’activité", IconeCharte.Type.HORLOGE,
+                    () -> afficher("Journal d’activité", () -> administration().journal()));
         }
 
+        Section espace = new Section("Mon espace");
+        if (session.peut(Droit.GERER_UTILISATEURS) && peutOuvrirProfil()) {
+            espace.ajouter(LIBELLE_PROFIL, IconeCharte.Type.UTILISATEUR, this::ouvrirProfil);
+        }
         Section application = new Section("Application");
         if (utilisateurConnecte != null) {
-            application.ajouter(LIBELLE_PARAMETRES, IconeCharte.Type.CURSEURS, () -> ouvrirParametres(null));
+            (session.peut(Droit.GERER_UTILISATEURS) ? espace : application).ajouter(LIBELLE_PARAMETRES, IconeCharte.Type.CURSEURS, () -> ouvrirParametres(null));
         }
-        application.ajouter("Contact", IconeCharte.Type.ENVELOPPE, () -> afficher("Contact",
+        if (!session.peut(Droit.GERER_UTILISATEURS)) application.ajouter("Contact", IconeCharte.Type.ENVELOPPE, () -> afficher("Contact",
                 () -> new ContactView(context.getBean(GestionComptesController.class).getParametresCabinet())));
         application.ajouter("À propos", IconeCharte.Type.INFO, () -> afficher("À propos", AProposView::new));
 
-        for (Section s : List.of(accueil, medical, finances, cabinet, application)) {
+        for (Section s : List.of(accueil, medical, finances, cabinet, espace, application)) {
             if (!s.elements.isEmpty()) {
                 sections.add(s);
             }
@@ -232,7 +243,8 @@ public class MainView extends JFrame {
         racine.add(barreSuperieure(), BorderLayout.NORTH);
         racine.add(menuLateral(), BorderLayout.WEST);
 
-        JScrollPane accueil = Charte.defilement(tableauDeBord());
+        if (session.peut(Droit.GERER_UTILISATEURS)) accueilAdmin = administration();
+        JScrollPane accueil = Charte.defilement(accueilAdmin == null ? tableauDeBord() : accueilAdmin);
         accueil.getViewport().setBackground(Charte.FOND);
         zoneEcran.setBackground(Charte.FOND);
         zoneCentrale.add(accueil, CARTE_ACCUEIL);
@@ -280,7 +292,7 @@ public class MainView extends JFrame {
         JPanel droite = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 6));
         droite.setOpaque(false);
         if (session.peut(Droit.GERER_UTILISATEURS)) {
-            droite.add(boutonIcone(IconeCharte.Type.COMPTES, "Comptes et paramètres du cabinet", this::ouvrirComptes));
+            droite.add(boutonIcone(IconeCharte.Type.COMPTES, "Utilisateurs", this::ouvrirComptes));
             JSeparator sep = new JSeparator(SwingConstants.VERTICAL);
             sep.setPreferredSize(new Dimension(1, 32));
             sep.setForeground(Charte.BORDURE);
@@ -605,7 +617,17 @@ public class MainView extends JFrame {
     // Chargement des données (en arrière-plan, BNF-04)
     // =====================================================================
 
+    private AdministrationView accueilAdmin;
+
+    private AdministrationView administration() {
+        return new AdministrationView(context.getBean(ma.dental_ops.ui.controller.AdministrationController.class));
+    }
+
     private void chargerTableauDeBord() {
+        if (accueilAdmin != null) {
+            accueilAdmin.actualiser();
+            return;
+        }
         if (chargement != null && !chargement.isDone()) {
             return;
         }
@@ -947,6 +969,32 @@ public class MainView extends JFrame {
     // Ouverture des écrans
     // =====================================================================
 
+    private boolean verification;
+    private void verifierSession() {
+        if (verification || onLogout == null || !isShowing()) return;
+        verification = true;
+        new SwingWorker<Boolean, Void>() {
+            @Override protected Boolean doInBackground() {
+                try (var c = context.getBean(ma.dental_ops.config.JdbcConnectionFactory.class).createConnection()) {
+                    return c != null;
+                } catch (java.sql.SQLInvalidAuthorizationSpecException expiree) {
+                    return false;
+                } catch (java.sql.SQLException indisponible) {
+                    return true; // Une panne transitoire ne révoque pas le compte.
+                }
+            }
+            @Override protected void done() {
+                verification = false;
+                if (!isShowing()) return;
+                try {
+                    if (get()) return;
+                } catch (Exception e) { return; }
+                dispose();
+                onLogout.run();
+            }
+        }.execute();
+    }
+
     private void seDeconnecter() {
         if (preferences().confirmerDeconnexion() && !confirmerDeconnexion()) {
             return;
@@ -1149,7 +1197,19 @@ public class MainView extends JFrame {
 
     private void ouvrirProfil() {
         afficher(LIBELLE_PROFIL, () -> new MonProfilView(utilisateurConnecte,
-                context.getBean(UtilisateurController.class), this::profilModifie));
+                context.getBean(UtilisateurController.class), this::profilModifie,
+                session.peut(Droit.GERER_UTILISATEURS) ? this::modifierMotDePasse : null));
+    }
+
+    private void modifierMotDePasse() {
+        var dialogue = new ma.dental_ops.ui.view.comptes.MotDePasseDialog(this,
+                context.getBean(GestionComptesController.class),
+                ma.dental_ops.dto.utilisateur.UtilisateurDto.depuis(utilisateurConnecte));
+        if (dialogue.afficher() && onLogout != null) {
+            JOptionPane.showMessageDialog(this,"Mot de passe modifié. Reconnectez-vous.");
+            dispose();
+            onLogout.run();
+        }
     }
 
     /** Le nouveau nom apparaît tout de suite dans la barre du haut et sur le tableau de bord. */
@@ -1164,7 +1224,12 @@ public class MainView extends JFrame {
     }
 
     private void ouvrirComptes() {
-        afficher("Comptes et paramètres", () -> new ComptesView(context.getBean(GestionComptesController.class)));
+        afficher("Utilisateurs", () -> administration().selection(this::ouvrirUtilisateurs));
+    }
+
+    private void ouvrirUtilisateurs(long cabinetId) {
+        session.choisirCabinet(cabinetId);
+        afficher("Utilisateurs", () -> new ComptesView(context.getBean(GestionComptesController.class), this::ouvrirComptes));
     }
 
     // ----- préférences de l'utilisateur (écran « Paramètres ») -----
@@ -1420,7 +1485,7 @@ public class MainView extends JFrame {
     }
 
     /** Carte d'indicateur de la maquette : pastille d'icône, libellé, valeur, évolution. */
-    private static final class Indicateur extends CartePanel {
+    static final class Indicateur extends CartePanel {
         private final JLabel valeur = new JLabel("…");
         private final JLabel evolution = new JLabel();
         private final JLabel note = new JLabel(" ");
@@ -1493,7 +1558,7 @@ public class MainView extends JFrame {
     }
 
     /** Contenu qui suit la largeur de la fenêtre (défilement vertical seulement si besoin). */
-    private static final class PageLargeurFenetre extends JPanel implements Scrollable {
+    static class PageLargeurFenetre extends JPanel implements Scrollable {
         PageLargeurFenetre(LayoutManager layout) {
             super(layout);
         }

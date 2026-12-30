@@ -11,8 +11,10 @@ services:
       - "3307:3306"
     volumes:
       - mysql_data:/var/lib/mysql
-      # schema.sql puis seed.sql sont executes automatiquement (ordre alphabetique)
-      - ./src/main/resources/sql:/docker-entrypoint-initdb.d:ro
+      # Base standard sans données de démonstration. Le profil de démo garde le seed.
+      - ./src/main/resources/sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/migrations/V12__role_administrateur.sql:/docker-entrypoint-initdb.d/02-admin.sql:ro
+      - ./database/migrations/V13__multi_cabinets.sql:/docker-entrypoint-initdb.d/03-multi.sql:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot1234"]
       interval: 5s

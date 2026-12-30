@@ -41,6 +41,11 @@ public class MonProfilView extends JFrame {
     /** @param apresSauvegarde reçoit le profil enregistré, pour mettre à jour le nom affiché ailleurs */
     public MonProfilView(Utilisateur utilisateur, UtilisateurController controller,
                          java.util.function.Consumer<Utilisateur> apresSauvegarde) {
+        this(utilisateur, controller, apresSauvegarde, null);
+    }
+
+    public MonProfilView(Utilisateur utilisateur, UtilisateurController controller,
+                         java.util.function.Consumer<Utilisateur> apresSauvegarde, Runnable changerMotDePasse) {
         super(Marque.titre("Mon profil"));
         this.utilisateur = utilisateur;
         this.controller = controller;
@@ -57,6 +62,12 @@ public class MonProfilView extends JFrame {
         page.add(PageApplication.aGauche(carteIdentite()));
         page.add(Box.createVerticalStrut(20));
         page.add(PageApplication.aGauche(carteFormulaire()));
+        if (changerMotDePasse != null) {
+            var motDePasse = Charte.boutonSecondaire("Modifier mon mot de passe", IconeCharte.Type.CLE);
+            motDePasse.addActionListener(e -> changerMotDePasse.run());
+            page.add(Box.createVerticalStrut(16));
+            page.add(PageApplication.aGauche(motDePasse));
+        }
         add(PageApplication.defilement(page), BorderLayout.CENTER);
 
         modifier.addActionListener(e -> {

@@ -31,10 +31,18 @@ try {
             ($scripts -join "`n") | docker exec -i dentalsoft_demo_mysql sh -c $commandeMysql
             if ($LASTEXITCODE -ne 0) { throw 'Initialisation de la base de recette echouee.' }
             Write-Host 'Base de recette initialisee : dentalsoft_recette_test.'
-        } elseif ([int]$nombre -eq 25) {
+        } elseif ([int]$nombre -in @(25,50)) {
             Write-Host 'Base de recette existante conservee, sans purge.'
         } else {
             throw 'Schema de recette incomplet : verifier la base jetable sans modifier la demonstration.'
+        }
+        if ([int]$nombre -in @(0,25)) {
+            $v12 = [IO.File]::ReadAllText((Join-Path $racineProjet 'database/migrations/V12__role_administrateur.sql')).Replace('dental_ops_db','dentalsoft_recette_test')
+            $v12 | docker exec -i dentalsoft_demo_mysql sh -c $commandeMysql
+            if ($LASTEXITCODE -ne 0) { throw 'Migration de recette V12 en echec.' }
+            $v13 = [IO.File]::ReadAllText((Join-Path $racineProjet 'database/migrations/V13__multi_cabinets.sql'))
+            ("USE dentalsoft_recette_test;`n" + $v13) | docker exec -i dentalsoft_demo_mysql sh -c $commandeMysql
+            if ($LASTEXITCODE -ne 0) { throw 'Migration de recette V13 en echec.' }
         }
     } finally { $OutputEncoding = $encodageAvant }
     Write-Host 'Configuration locale prete. La base de demonstration dental_ops_db est conservee.'

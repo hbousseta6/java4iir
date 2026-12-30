@@ -23,6 +23,9 @@ import ma.dental_ops.repository.api.UtilisateurRepository;
 import ma.dental_ops.service.api.AuthService;
 import ma.dental_ops.service.api.CaisseService;
 import ma.dental_ops.service.api.ConsultationService;
+import ma.dental_ops.repository.jdbcMySql.AdministrationRepository;
+import ma.dental_ops.service.implementation.AdministrationService;
+import ma.dental_ops.ui.controller.AdministrationController;
 import ma.dental_ops.service.api.GestionComptesService;
 import ma.dental_ops.service.api.UtilisateurFormValidator;
 import ma.dental_ops.service.api.ChargeService;
@@ -102,6 +105,12 @@ public final class ApplicationContext {
     private void initializeBeans() {
         JdbcConnectionFactory connectionFactory = JdbcConnectionFactory.getInstance();
         register(JdbcConnectionFactory.class, connectionFactory);
+        register(AdministrationRepository.class, createOuDefaut("repository.administration", AdministrationRepository.class,
+                AdministrationRepository.class.getName(), new Class<?>[]{JdbcConnectionFactory.class}, connectionFactory));
+        register(AdministrationService.class, createOuDefaut("service.administration", AdministrationService.class,
+                AdministrationService.class.getName(), new Class<?>[]{AdministrationRepository.class}, getBean(AdministrationRepository.class)));
+        register(AdministrationController.class, createOuDefaut("controller.administration", AdministrationController.class,
+                AdministrationController.class.getName(), new Class<?>[]{AdministrationService.class}, getBean(AdministrationService.class)));
 
         UtilisateurRepository utilisateurRepository = create(
                 "repository.utilisateur", UtilisateurRepository.class,
