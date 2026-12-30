@@ -15,4 +15,6 @@ public interface UtilisateurService {
     Utilisateur findByLoginOrEmail(String identifiant);
 
     Utilisateur updateProfile(Long utilisateurId, String nom, String prenom, String telephone);
+
+    Utilisateur updateProfile(Long utilisateurId, String nom, String prenom, String telephone, String email);
 }

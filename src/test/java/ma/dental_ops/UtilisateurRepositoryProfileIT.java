@@ -1,6 +1,8 @@
 package ma.dental_ops;
 
 import junit.framework.TestCase;
+import ma.dental_ops.common.security.Session;
+import ma.dental_ops.service.implementation.UtilisateurServiceImpl;
 import ma.dental_ops.common.enums.StatutUtilisateur;
 import ma.dental_ops.domain.Utilisateur;
 import ma.dental_ops.repository.jdbcMySql.UtilisateurRepositoryImplt;
@@ -20,11 +22,46 @@ public class UtilisateurRepositoryProfileIT extends TestCase {
             statement.execute("DROP TABLE IF EXISTS utilisateur");
             statement.execute("CREATE TABLE utilisateur ("
                     + "id_utilisateur BIGINT PRIMARY KEY, nom_utilisateur VARCHAR(100) NOT NULL, "
-                    + "prenom_utilisateur VARCHAR(100) NOT NULL, email VARCHAR(150) NOT NULL, "
+                    + "prenom_utilisateur VARCHAR(100) NOT NULL, email VARCHAR(150) NOT NULL UNIQUE, "
                     + "login VARCHAR(150) NOT NULL, actif BOOLEAN NOT NULL, telephone VARCHAR(20), mot_de_passe VARCHAR(255) NOT NULL, "
                     + "statut_utilisateur VARCHAR(30) NOT NULL)");
             statement.execute("INSERT INTO utilisateur VALUES "
                     + "(7, 'Avant', 'Test', 'login@example.com', 'personnel', TRUE, '0600000000', 'hash', 'SECRETAIRE')");
+        }
+    }
+
+    public void testProfileEmail() throws Exception {
+        try (Connection c = DriverManager.getConnection(URL, "sa", "");
+             Statement s = c.createStatement()) {
+            s.execute("INSERT INTO utilisateur VALUES "
+                    + "(8, 'Autre', 'Test', 'autre@example.com', 'autre', TRUE, NULL, 'hash', 'MEDECIN')");
+        }
+        var repo = new UtilisateurRepositoryImplt();
+        var service = new UtilisateurServiceImpl(repo);
+        Session.getInstance().connecter(repo.findUtilisateurById(7L));
+        try {
+            for (String email : new String[]{"", "invalide", "autre@example.com"}) {
+                try {
+                    service.updateProfile(7L, "Refus", "Test", null, email);
+                    fail("Adresse acceptée à tort");
+                } catch (IllegalArgumentException attendu) {
+                    assertEquals("Avant", repo.findUtilisateurById(7L).getNomUtilisateur());
+                }
+            }
+            try {
+                service.updateProfile(8L, "Refus", "Test", null, "test@example.com");
+                fail("Modification du profil d’un tiers");
+            } catch (SecurityException attendu) {
+                assertEquals("Autre", repo.findUtilisateurById(8L).getNomUtilisateur());
+            }
+            service.updateProfile(7L, "Après", "Test", "0612345678", " nouveau@example.com ");
+            var profil = repo.findUtilisateurById(7L);
+            assertEquals("nouveau@example.com", profil.getEmail());
+            assertEquals("personnel", profil.getLogin());
+            assertEquals("hash", profil.getMotDePasse());
+            assertEquals(StatutUtilisateur.SECRETAIRE, profil.getStatutUtilisateur());
+        } finally {
+            Session.getInstance().deconnecter();
         }
     }
 
