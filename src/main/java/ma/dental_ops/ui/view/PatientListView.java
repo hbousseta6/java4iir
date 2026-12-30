@@ -1,18 +1,17 @@
 package ma.dental_ops.ui.view;
 
-import ma.dental_ops.common.enums.Droit;
 import ma.dental_ops.common.security.Session;
 import ma.dental_ops.domain.Utilisateur;
 import ma.dental_ops.dto.PatientSecretariatDTO;
 import ma.dental_ops.dto.ResponseDTO;
-import ma.dental_ops.dto.SituationFinanciereDTO;
-import ma.dental_ops.ui.controller.CaisseController;
 import ma.dental_ops.ui.controller.PatientController;
 import ma.dental_ops.ui.view.charte.Charte;
 import ma.dental_ops.ui.view.charte.IconeCharte;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -22,7 +21,7 @@ import java.util.function.Consumer;
 public class PatientListView extends JFrame {
     private static final int PAGE_SIZE = 25;
     private final PatientController controller;
-    private final CaisseController caisseController;
+    private final Consumer<PatientSecretariatDTO> ouvrirDossier;
     private final JTextField recherche = Charte.champ(new JTextField(24));
     private final JLabel pagination = new JLabel(" ");
     private final PatientTableModel model = new PatientTableModel();
@@ -41,9 +40,10 @@ public class PatientListView extends JFrame {
         this(controller, null);
     }
 
-    public PatientListView(PatientController controller, CaisseController caisseController) {
+    /** @param ouvrirDossier ouvre la page du patient choisi ; null : pas de bouton */
+    public PatientListView(PatientController controller, Consumer<PatientSecretariatDTO> ouvrirDossier) {
         this.controller = controller;
-        this.caisseController = caisseController;
+        this.ouvrirDossier = ouvrirDossier;
         setTitle("DentalSoft - Patients");
         setSize(1140, 660);
         setMinimumSize(new Dimension(1100, 520));
@@ -57,7 +57,7 @@ public class PatientListView extends JFrame {
         JButton btnNouveau = Charte.boutonPrincipal("Nouveau patient", IconeCharte.Type.PLUS);
         btnNouveau.addActionListener(e -> creerPatient());
         JPanel zone = ElementsVue.zoneTravail(Charte.enTete(IconeCharte.Type.UTILISATEURS, "Patients",
-                "Recherche, création, modification et archivage des patients", btnNouveau));
+                "Double-cliquez sur un patient pour ouvrir son dossier", btnNouveau));
 
         // --- Zone de recherche ---
         JPanel filtres = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
@@ -90,17 +90,21 @@ public class PatientListView extends JFrame {
         actions.add(btnModifier);
         actions.add(btnArchiver);
         actionsActives.addAll(List.of(btnNouveau, chercher, btnModifier, btnArchiver, recherche, table));
-        // Le dossier médical est réservé au médecin (§1.4)
-        if (Session.getInstance().peut(Droit.GERER_DOSSIER_MEDICAL)) {
-            JButton btnDossier = Charte.boutonSecondaire("Ouvrir le dossier", null);
+        // Page du patient : ses onglets suivent les droits du rôle (§1.4)
+        if (ouvrirDossier != null) {
+            JButton btnDossier = Charte.boutonPrincipal("Ouvrir le dossier", IconeCharte.Type.PRESSE_PAPIERS);
             btnDossier.addActionListener(e -> ouvrirDossier());
-            actions.add(btnDossier);
-        }
-        // Caisse : situation financière (secrétaire et médecin, en lecture)
-        if (caisseController != null && Session.getInstance().peut(Droit.CONSULTER_FINANCES)) {
-            JButton btnFinances = Charte.boutonSecondaire("Situation financière", null);
-            btnFinances.addActionListener(e -> ouvrirSituationFinanciere());
-            actions.add(btnFinances);
+            actions.add(btnDossier, 0);
+            actionsActives.add(btnDossier);
+            table.setToolTipText("Double-cliquez sur un patient pour ouvrir son dossier");
+            table.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    if (e.getClickCount() == 2 && table.isEnabled() && table.rowAtPoint(e.getPoint()) >= 0) {
+                        ouvrirDossier();
+                    }
+                }
+            });
         }
 
         // --- Navigation ---
@@ -249,28 +253,19 @@ public class PatientListView extends JFrame {
         }
     }
 
-    /** CA-12 : dossier complet, réservé au médecin. */
+    /** Ouvre la page du patient : antécédents, consultations, documents, factures (selon les droits). */
     private void ouvrirDossier() {
-        Long id = idSelectionne();
-        if (id == null) return;
-        executer(() -> controller.getDossierComplet(id), dossier -> new DossierDialog(this, dossier).setVisible(true));
+        int row = table.getSelectedRow();
+        if (row == -1) {
+            JOptionPane.showMessageDialog(this, "Veuillez sélectionner un patient.");
+            return;
+        }
+        ouvrirDossier.accept(model.getPatient(table.convertRowIndexToModel(row)));
     }
 
-    private void ouvrirSituationFinanciere() {
-        Long id = idSelectionne();
-        if (id == null) return;
-        try {
-            ResponseDTO<SituationFinanciereDTO> reponse = caisseController.situationFinanciere(id);
-            if (!reponse.succes()) {
-                afficher(reponse);
-                return;
-            }
-            String patient = reponse.data().getPrenom() + " " + reponse.data().getNom();
-            new SituationFinanciereView(this, patient, () -> caisseController.situationFinanciere(id))
-                    .setVisible(true);
-        } catch (RuntimeException ex) {
-            erreur(ex);
-        }
+    /** Texte cherché, pour revenir à la même liste depuis la page du patient. */
+    String getRecherche() {
+        return recherche.getText();
     }
 
     private Long idSelectionne() {

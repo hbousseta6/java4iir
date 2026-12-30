@@ -43,6 +43,12 @@ public class ConsultationView extends JFrame {
     /** US-09 : avec le contrôleur des interventions, le bouton « Interventions » est disponible. */
     public ConsultationView(ConsultationController controller,
                             InterventionController interventionController) {
+        this(controller, interventionController, null);
+    }
+
+    /** Onglet de la page du patient : le dossier est imposé, sans en-tête ni numéro à saisir. */
+    public ConsultationView(ConsultationController controller,
+                            InterventionController interventionController, Long dossierFixe) {
         this.interventionController = interventionController;
         ma.dental_ops.common.security.Session.getInstance().exiger(
                 ma.dental_ops.common.enums.Droit.GERER_CONSULTATIONS);
@@ -55,12 +61,16 @@ public class ConsultationView extends JFrame {
         contraintes.insets = new Insets(4, 0, 4, 12);
         contraintes.anchor = GridBagConstraints.WEST;
         contraintes.gridy = 0;
-        recherche.add(Charte.libelle("N° dossier"), contraintes);
-        contraintes.gridx = 1;
-        recherche.add(dossier, contraintes);
-        contraintes.gridx = 2;
-        contraintes.weightx = 1;
-        recherche.add(charger, contraintes);
+        if (dossierFixe == null) {
+            recherche.add(Charte.libelle("N° dossier"), contraintes);
+            contraintes.gridx = 1;
+            recherche.add(dossier, contraintes);
+            contraintes.gridx = 2;
+            contraintes.weightx = 1;
+            recherche.add(charger, contraintes);
+        } else {
+            dossier.setText(String.valueOf(dossierFixe));
+        }
         contraintes.gridy = 1;
         contraintes.gridx = 0;
         contraintes.weightx = 0;
@@ -100,8 +110,13 @@ public class ConsultationView extends JFrame {
         corps.add(recherche, BorderLayout.NORTH);
         corps.add(ElementsVue.tableau(table), BorderLayout.CENTER);
         corps.add(edition, BorderLayout.SOUTH);
-        contenu.add(corps, BorderLayout.CENTER);
-        setContentPane(contenu);
+        if (dossierFixe == null) {
+            contenu.add(corps, BorderLayout.CENTER);
+            setContentPane(contenu);
+        } else {
+            corps.setBorder(DossierPatientView.margeOnglet());
+            setContentPane(corps);
+        }
         Charte.tailleInitiale(this, 1080, 800);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.getSelectionModel().addListSelectionListener(e -> {
@@ -158,7 +173,8 @@ public class ConsultationView extends JFrame {
         activer();
     }
 
-    private void charger() {
+    /** Relit les consultations du dossier affiché. */
+    void charger() {
         try {
             Long id = identifiant(dossier);
             courante = null;

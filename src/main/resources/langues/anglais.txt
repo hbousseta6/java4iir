@@ -877,3 +877,16 @@ Antécédents ({n}) = Medical history ({n})
 Notes cliniques = Clinical notes
 Depuis = Since
 Aucun élément dans ce dossier. = Nothing in this record.
+
+# ----- Page d'un patient (onglets) -----
+Retour aux patients = Back to patients
+Double-cliquez sur un patient pour ouvrir son dossier = Double-click a patient to open their record
+Fiche du patient = Patient details
+Dossier n° {n} = Record no. {n}
+Date de naissance = Date of birth
+Dossier créé le = Record created on
+Certificats = Certificates
+Antécédents = Medical history
+Aucune consultation = No consultations
+N° {n} du {t0} = No. {n} of {t0}
+Ce patient n'a pas encore de consultation. = This patient has no consultation yet.

@@ -11,7 +11,9 @@ import ma.dental_ops.domain.Consultation;
 import ma.dental_ops.domain.Facture;
 import ma.dental_ops.domain.Utilisateur;
 import ma.dental_ops.dto.CaisseJourDTO;
+import ma.dental_ops.dto.DossierCompletDTO;
 import ma.dental_ops.dto.PatientEnAttente;
+import ma.dental_ops.dto.PatientSecretariatDTO;
 import ma.dental_ops.dto.ResponseDTO;
 import ma.dental_ops.dto.RendezVousDuJour;
 import ma.dental_ops.service.api.*;
@@ -177,21 +179,7 @@ public class MainView extends JFrame {
         }
 
         Section medical = new Section("Médical");
-        if (session.peut(Droit.GERER_CONSULTATIONS)) {
-            medical.ajouter("Consultations", IconeCharte.Type.DENT,
-                    () -> ouvrirConsultations(null));
-        }
-        if (session.peut(Droit.GERER_DOSSIER_MEDICAL)) {
-            medical.ajouter("Antécédents médicaux", IconeCharte.Type.PRESSE_PAPIERS,
-                    () -> afficher("Antécédents médicaux", () -> new AntecedentView(context.getBean(AntecedentController.class))));
-        }
-        if (session.peut(Droit.GERER_DOCUMENTS_MEDICAUX)) {
-            medical.ajouter("Ordonnances", IconeCharte.Type.DOCUMENT,
-                    () -> afficher("Ordonnances", () -> new OrdonnanceView(context.getBean(OrdonnanceController.class))));
-            medical.ajouter("Certificats médicaux", IconeCharte.Type.DOCUMENT,
-                    () -> afficher("Certificats médicaux",
-                            () -> new CertificatMedicalView(context.getBean(CertificatMedicalController.class))));
-        }
+        // Antécédents, consultations, ordonnances et certificats : dans la page du patient (ouvrirDossierPatient)
         if (session.peut(Droit.GERER_REFERENTIELS)) {
             medical.ajouter("Référentiel des actes", IconeCharte.Type.LIVRE,
                     () -> afficher("Référentiel des actes", () -> new ActeView(context.getBean(ActeController.class))));
@@ -1027,15 +1015,77 @@ public class MainView extends JFrame {
 
     private void ouvrirPatients(String recherche) {
         afficher("Patients", () -> {
-            PatientListView vue = new PatientListView(
-                    new PatientController(context.getBean(PatientService.class), context.getBean(UtilisateurService.class),
-                            context.getBean(AntecedentMedicalService.class), context.getBean(ConsultationService.class)),
-                    new CaisseController(context.getBean(CaisseService.class)));
+            PatientListView[] liste = new PatientListView[1];
+            PatientListView vue = new PatientListView(patientController(),
+                    p -> ouvrirDossierPatient(p.getId(), null, liste[0].getRecherche()));
+            liste[0] = vue;
             if (recherche != null && !recherche.isBlank()) {
                 vue.rechercher(recherche);
             }
             return vue;
         });
+    }
+
+    private PatientController patientController() {
+        return new PatientController(context.getBean(PatientService.class), context.getBean(UtilisateurService.class),
+                context.getBean(AntecedentMedicalService.class), context.getBean(ConsultationService.class));
+    }
+
+    /**
+     * Page d'un patient : tout ce qui le concerne, en onglets, selon les droits du rôle.
+     *
+     * @param aOuvrir   consultation affichée tout de suite (file d'attente), ou null
+     * @param recherche texte de la liste des patients, retrouvé avec « Retour aux patients »
+     */
+    private void ouvrirDossierPatient(Long patientId, Consultation aOuvrir, String recherche) {
+        PatientController patients = patientController();
+        boolean medical = session.peut(Droit.GERER_DOSSIER_MEDICAL);
+        new AppelService(this).lire(
+                () -> new DossierOuvert(patients.getPatient(patientId),
+                        medical ? patients.getDossierComplet(patientId) : null),
+                d -> afficher("Patients", () -> creerDossierPatient(patients, d, aOuvrir, recherche)));
+    }
+
+    private DossierPatientView creerDossierPatient(PatientController patients, DossierOuvert ouvert,
+                                                   Consultation aOuvrir, String recherche) {
+        PatientSecretariatDTO patient = ouvert.patient();
+        DossierPatientView vue = new DossierPatientView(patients, patient, ouvert.dossier(),
+                () -> ouvrirPatients(recherche), () -> ouvrirDossierPatient(patient.getId(), null, recherche));
+        if (ouvert.dossier() != null) {
+            Long dossierId = ouvert.dossier().dossier().getDossierId();
+            ConsultationController consultations = context.getBean(ConsultationController.class);
+            vue.ajouterOnglet("Antécédents",
+                    () -> new AntecedentView(context.getBean(AntecedentController.class), patient), null);
+            if (session.peut(Droit.GERER_CONSULTATIONS)) {
+                vue.ajouterOnglet(DossierPatientView.CONSULTATIONS, () -> {
+                    ConsultationView v = new ConsultationView(consultations,
+                            context.getBean(InterventionController.class), dossierId);
+                    if (aOuvrir != null) {
+                        v.ouvrir(aOuvrir);
+                    } else {
+                        v.charger();
+                    }
+                    return v;
+                }, null);
+            }
+            if (session.peut(Droit.GERER_DOCUMENTS_MEDICAUX)) {
+                vue.ajouterOnglet("Ordonnances", () -> new OrdonnanceView(context.getBean(OrdonnanceController.class),
+                        new ConsultationsPatient(() -> consultations.lister(dossierId))), OrdonnanceView::actualiser);
+                vue.ajouterOnglet("Certificats", () -> new CertificatMedicalView(
+                        context.getBean(CertificatMedicalController.class),
+                        new ConsultationsPatient(() -> consultations.lister(dossierId))), CertificatMedicalView::actualiser);
+            }
+        }
+        if (session.peut(Droit.CONSULTER_FINANCES)) {
+            CaisseController caisse = new CaisseController(context.getBean(CaisseService.class));
+            vue.ajouterOnglet("Situation financière", () -> new SituationFinanciereView(vue,
+                    patient.getPrenom() + " " + patient.getNom(),
+                    () -> caisse.situationFinanciere(patient.getId()), true), SituationFinanciereView::charger);
+        }
+        if (aOuvrir != null) {
+            vue.selectionner(DossierPatientView.CONSULTATIONS);
+        }
+        return vue;
     }
 
     private void ouvrirRendezVous() {
@@ -1069,30 +1119,18 @@ public class MainView extends JFrame {
                 session.peut(Droit.GERER_CONSULTATIONS) ? this::demarrerConsultation : null);
     }
 
-    /** @param aOuvrir consultation affichée tout de suite, ou null */
-    private void ouvrirConsultations(Consultation aOuvrir) {
-        afficher("Consultations", () -> {
-            ConsultationView vue = new ConsultationView(context.getBean(ConsultationController.class),
-                    context.getBean(InterventionController.class));
-            if (aOuvrir != null) {
-                vue.ouvrir(aOuvrir);
-            }
-            return vue;
-        });
-    }
-
-    /** File d'attente : appelle le patient, crée sa consultation et l'affiche. */
-    private void demarrerConsultation(long rendezVousId) {
+    /** File d'attente : appelle le patient, crée sa consultation et l'affiche dans sa page. */
+    private void demarrerConsultation(PatientEnAttente patient) {
         new SwingWorker<Consultation, Void>() {
             @Override
             protected Consultation doInBackground() {
-                return context.getBean(ConsultationController.class).demarrer(rendezVousId);
+                return context.getBean(ConsultationController.class).demarrer(patient.rendezVousId());
             }
 
             @Override
             protected void done() {
                 try {
-                    ouvrirConsultations(get());
+                    ouvrirDossierPatient(patient.patientId(), get(), null);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 } catch (java.util.concurrent.ExecutionException e) {
@@ -1279,6 +1317,10 @@ public class MainView extends JFrame {
         p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
         p.setOpaque(false);
         return p;
+    }
+
+    /** @param dossier null si le rôle n'a pas accès au dossier médical */
+    private record DossierOuvert(PatientSecretariatDTO patient, DossierCompletDTO dossier) {
     }
 
     private record Element(String libelle, IconeCharte.Type icone, Runnable action) {

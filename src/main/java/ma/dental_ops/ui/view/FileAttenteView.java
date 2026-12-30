@@ -15,7 +15,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.function.BiConsumer;
-import java.util.function.LongConsumer;
+import java.util.function.Consumer;
 
 public class FileAttenteView extends JPanel {
     private static final DateTimeFormatter HEURE = DateTimeFormatter.ofPattern("HH:mm:ss");
@@ -30,12 +30,15 @@ public class FileAttenteView extends JPanel {
     private final JButton enCours = Charte.boutonSecondaire("Passer en cours", IconeCharte.Type.FLECHE_DROITE);
     private final JButton refresh = Charte.boutonSecondaire("Actualiser", IconeCharte.Type.HORLOGE);
 
+    /** Patients affichés dans la file d'attente. */
+    private List<PatientEnAttente> file = List.of();
+
     public FileAttenteView(FileAttenteService service) {
         this(service, null);
     }
 
-    /** @param demarrer reçoit l'id du rendez-vous choisi dans la file (médecin) ; null : bouton masqué */
-    public FileAttenteView(FileAttenteService service, LongConsumer demarrer) {
+    /** @param demarrer reçoit le patient choisi dans la file (médecin) ; null : bouton masqué */
+    public FileAttenteView(FileAttenteService service, Consumer<PatientEnAttente> demarrer) {
         super(new BorderLayout());
         this.controller = new FileAttenteController(service);
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT));
@@ -46,7 +49,7 @@ public class FileAttenteView extends JPanel {
             JButton consultation = Charte.boutonPrincipal("Démarrer la consultation", IconeCharte.Type.DENT);
             consultation.addActionListener(e -> {
                 Long id = idSelectionne(queueTable, 1);
-                if (id != null) demarrer.accept(id);
+                file.stream().filter(p -> id != null && p.rendezVousId() == id).findFirst().ifPresent(demarrer);
             });
             controls.add(consultation);
         }
@@ -125,6 +128,7 @@ public class FileAttenteView extends JPanel {
             rdvModel.addRow(new Object[]{rdv.rendezVousId(), rdv.prenom() + " " + rdv.nom(), rdv.heure(), rdv.statut()});
         }
         queueModel.setRowCount(0);
+        file = listes.file();
         int position = 1;
         for (PatientEnAttente patient : listes.file()) {
             queueModel.addRow(new Object[]{position++, patient.rendezVousId(), patient.prenom() + " " + patient.nom(),
