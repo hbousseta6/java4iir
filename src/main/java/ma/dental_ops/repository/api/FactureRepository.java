@@ -1,6 +1,8 @@
 package ma.dental_ops.repository.api;
 
 import ma.dental_ops.dto.FactureDTO;
+import ma.dental_ops.dto.FiltreFacturesDTO;
+import ma.dental_ops.dto.PageResult;
 import ma.dental_ops.dto.PaiementDTO;
 
 import java.math.BigDecimal;
@@ -31,4 +33,7 @@ public interface FactureRepository {
 
     // US-13 : historique des paiements valides (PAYE) d'une facture, du plus ancien au plus récent
     List<PaiementDTO> findPaiementsParFacture(Long factureId);
+
+    // SCRUM-124 : toutes les factures, filtrées par période et statut, une page à la fois
+    PageResult<FactureDTO> rechercherFactures(FiltreFacturesDTO filtre);
 }

@@ -1,5 +1,6 @@
 package ma.dental_ops.service.api;
 
+import ma.dental_ops.dto.RendezVousAConfirmer;
 import ma.dental_ops.dto.RendezVousDTO;
 import ma.dental_ops.dto.RendezVousDuJour;
 import ma.dental_ops.dto.RendezVousRequestDTO;
@@ -22,4 +23,7 @@ public interface RendezVousService {
 
     // Agenda d'une journée (tous statuts)
     List<RendezVousDuJour> getAgenda(LocalDate date);
+
+    // RDV à venir encore PLANIFIE, à confirmer auprès du patient
+    List<RendezVousAConfirmer> getRendezVousAConfirmer();
 }

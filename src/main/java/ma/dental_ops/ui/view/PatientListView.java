@@ -3,7 +3,6 @@ package ma.dental_ops.ui.view;
 import ma.dental_ops.common.enums.Droit;
 import ma.dental_ops.common.security.Session;
 import ma.dental_ops.domain.Utilisateur;
-import ma.dental_ops.dto.DossierMedecinDTO;
 import ma.dental_ops.dto.PatientSecretariatDTO;
 import ma.dental_ops.dto.ResponseDTO;
 import ma.dental_ops.dto.SituationFinanciereDTO;
@@ -14,7 +13,6 @@ import ma.dental_ops.ui.view.charte.IconeCharte;
 
 import javax.swing.*;
 import java.awt.*;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -31,6 +29,8 @@ public class PatientListView extends JFrame {
     /** Composants désactivés pendant un appel au service (SwingWorker). */
     private final List<JComponent> actionsActives = new ArrayList<>();
     private boolean occupe;
+    /** Recherche demandée pendant un chargement : relancée dès qu'il se termine. */
+    private boolean rechercheEnAttente;
     private final JTable table = new JTable(model);
     private final JButton precedent = Charte.boutonSecondaire("", IconeCharte.Type.CHEVRON_GAUCHE);
     private final JButton suivant = Charte.boutonSecondaire("", IconeCharte.Type.CHEVRON_DROITE);
@@ -130,6 +130,10 @@ public class PatientListView extends JFrame {
     public void rechercher(String texte) {
         recherche.setText(texte == null ? "" : texte.trim());
         page = 0;
+        if (occupe) {
+            rechercheEnAttente = true;
+            return;
+        }
         chargerPage();
     }
 
@@ -170,6 +174,10 @@ public class PatientListView extends JFrame {
                     Thread.currentThread().interrupt();
                 } catch (ExecutionException ex) {
                     erreur(ex.getCause() instanceof RuntimeException r ? r : new RuntimeException(ex.getCause()));
+                }
+                if (rechercheEnAttente && !occupe) {
+                    rechercheEnAttente = false;
+                    chargerPage();
                 }
             }
         }.execute();
@@ -241,20 +249,11 @@ public class PatientListView extends JFrame {
         }
     }
 
+    /** CA-12 : dossier complet, réservé au médecin. */
     private void ouvrirDossier() {
         Long id = idSelectionne();
         if (id == null) return;
-        try {
-            DossierMedecinDTO d = controller.getDossier(id);
-            DateTimeFormatter format = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
-            String texte = "Patient : " + d.getPrenom() + " " + d.getNom()
-                    + "\nDossier n° : " + d.getDossierId()
-                    + "\nCréé le : " + (d.getDateCreationDossier() == null ? "-" : d.getDateCreationDossier().format(format))
-                    + "\nMédecin référent (id) : " + d.getMedecinReferentId();
-            JOptionPane.showMessageDialog(this, texte, "Dossier médical", JOptionPane.INFORMATION_MESSAGE);
-        } catch (RuntimeException ex) {
-            erreur(ex);
-        }
+        executer(() -> controller.getDossierComplet(id), dossier -> new DossierDialog(this, dossier).setVisible(true));
     }
 
     private void ouvrirSituationFinanciere() {

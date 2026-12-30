@@ -215,8 +215,9 @@ public final class ApplicationContext {
         // Le repository des indisponibilites bloque les rendez-vous pendant une indisponibilite (CA-16).
         register(RendezVousService.class, create(
                 "service.rendezVous", RendezVousService.class,
-                new Class<?>[]{RendezVousRepository.class, PatientRepository.class, IndisponibiliteRepository.class},
-                rendezVousRepository, patientRepository, indisponibiliteRepository));
+                new Class<?>[]{RendezVousRepository.class, PatientRepository.class, IndisponibiliteRepository.class,
+                        TransactionManager.class},
+                rendezVousRepository, patientRepository, indisponibiliteRepository, transactionManager));
 
         FactureRepository factureRepository = create(
                 "repository.facture", FactureRepository.class,

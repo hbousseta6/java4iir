@@ -2,11 +2,14 @@ package ma.dental_ops.ui.controller;
 
 import ma.dental_ops.common.enums.StatutUtilisateur;
 import ma.dental_ops.domain.Utilisateur;
+import ma.dental_ops.dto.DossierCompletDTO;
 import ma.dental_ops.dto.DossierMedecinDTO;
 import ma.dental_ops.dto.PageResult;
 import ma.dental_ops.dto.PatientRequestDTO;
 import ma.dental_ops.dto.PatientSecretariatDTO;
 import ma.dental_ops.dto.ResponseDTO;
+import ma.dental_ops.service.api.AntecedentMedicalService;
+import ma.dental_ops.service.api.ConsultationService;
 import ma.dental_ops.service.api.PatientService;
 import ma.dental_ops.service.api.UtilisateurService;
 
@@ -16,12 +19,21 @@ import java.util.Objects;
 public class PatientController {
     private final PatientService service;
     private final UtilisateurService utilisateurService;
+    private final AntecedentMedicalService antecedentService;
+    private final ConsultationService consultationService;
 
     public PatientController(PatientService service) { this(service, null); }
 
     public PatientController(PatientService service, UtilisateurService utilisateurService) {
+        this(service, utilisateurService, null, null);
+    }
+
+    public PatientController(PatientService service, UtilisateurService utilisateurService,
+                             AntecedentMedicalService antecedentService, ConsultationService consultationService) {
         this.service = Objects.requireNonNull(service);
         this.utilisateurService = utilisateurService;
+        this.antecedentService = antecedentService;
+        this.consultationService = consultationService;
     }
 
     public PageResult<PatientSecretariatDTO> rechercher(String terme, int page, int pageSize) {
@@ -49,6 +61,18 @@ public class PatientController {
 
     public DossierMedecinDTO getDossier(Long patientId) {
         return service.getDossierPourMedecin(patientId);
+    }
+
+    /** CA-12 : dossier complet du médecin (antécédents et notes cliniques). Chaque service vérifie le droit. */
+    public DossierCompletDTO getDossierComplet(Long patientId) {
+        DossierMedecinDTO dossier = service.getDossierPourMedecin(patientId);
+        String medecin = utilisateurService == null ? null : utilisateurService.findAll().stream()
+                .filter(u -> u.getIdUtilisateur().equals(dossier.getMedecinReferentId()))
+                .map(u -> "Dr " + u.getPrenomUtilisateur() + " " + u.getNomUtilisateur())
+                .findFirst().orElse(null);
+        return new DossierCompletDTO(dossier, medecin,
+                antecedentService == null ? List.of() : antecedentService.consulterParPatient(patientId),
+                consultationService == null ? List.of() : consultationService.lister(dossier.getDossierId()));
     }
 
     // Médecins actifs, pour choisir le médecin référent du dossier

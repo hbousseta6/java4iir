@@ -1,8 +1,10 @@
 package ma.dental_ops.repository.api;
 
 import ma.dental_ops.domain.RendezVous;
+import ma.dental_ops.dto.RendezVousAConfirmer;
 import ma.dental_ops.dto.RendezVousDuJour;
 
+import java.sql.Connection;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -31,4 +33,24 @@ public interface RendezVousRepository {
 
     // Agenda complet d'une journée, avec le nom du patient
     List<RendezVousDuJour> findAgendaDuJour(LocalDate date);
+
+    // RDV encore PLANIFIE à partir d'une date, du plus proche au plus lointain
+    List<RendezVousAConfirmer> findAConfirmer(LocalDate depuis);
+
+    // --- US-05 / CA-18 : opérations dans une transaction existante ---
+
+    /**
+     * Verrouille le planning (SELECT ... FOR UPDATE sur les médecins) jusqu'à la fin de la
+     * transaction : une seconde réservation attend la fin de la première. À appeler en premier.
+     * L'agenda est commun au cabinet (rendez_vous n'a pas de médecin), donc tous les médecins sont verrouillés.
+     */
+    void verrouillerPlanning(Connection connection);
+
+    RendezVous save(RendezVous rdv, Connection connection);
+
+    void update(RendezVous rdv, Connection connection);
+
+    RendezVous findById(Long id, Connection connection);
+
+    List<RendezVous> findActifsDuJour(LocalDate date, Connection connection);
 }

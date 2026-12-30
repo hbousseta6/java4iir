@@ -3,6 +3,7 @@ package ma.dental_ops.ui.view;
 import ma.dental_ops.common.security.Session;
 import ma.dental_ops.domain.Utilisateur;
 import ma.dental_ops.dto.PatientSecretariatDTO;
+import ma.dental_ops.dto.RendezVousAConfirmer;
 import ma.dental_ops.dto.RendezVousDTO;
 import ma.dental_ops.dto.RendezVousDuJour;
 import ma.dental_ops.dto.ResponseDTO;
@@ -37,6 +38,13 @@ public class RendezVousView extends JFrame {
         @Override public boolean isCellEditable(int row, int column) { return false; }
     };
     private final JTable table = new JTable(model);
+    private final DefaultTableModel aConfirmerModel = new DefaultTableModel(
+            new Object[]{"N° RDV", "Date", "Heure", "Patient", "Téléphone"}, 0) {
+        @Override public boolean isCellEditable(int row, int column) { return false; }
+    };
+    private final JTable aConfirmerTable = new JTable(aConfirmerModel);
+    private final JTabbedPane onglets = ElementsVue.onglets();
+    private final AppelService appels = new AppelService(this);
     private LocalDate jour = LocalDate.now();
 
     public RendezVousView(RendezVousController controller) {
@@ -97,11 +105,25 @@ public class RendezVousView extends JFrame {
         table.getColumnModel().getColumn(2).setMaxWidth(90);
         table.getColumnModel().getColumn(4).setPreferredWidth(140);
         table.getColumnModel().getColumn(4).setMaxWidth(170);
-        JPanel centre = new JPanel(new BorderLayout(0, 12));
-        centre.setOpaque(false);
-        centre.add(navigation, BorderLayout.NORTH);
-        centre.add(agenda, BorderLayout.CENTER);
-        zone.add(centre, BorderLayout.CENTER);
+        JPanel ongletJour = new JPanel(new BorderLayout(0, 12));
+        ongletJour.setOpaque(false);
+        ongletJour.setBorder(BorderFactory.createEmptyBorder(12, 0, 0, 0));
+        ongletJour.add(navigation, BorderLayout.NORTH);
+        ongletJour.add(agenda, BorderLayout.CENTER);
+
+        // --- Rendez-vous à confirmer (SCRUM-106) ---
+        aConfirmerTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        JPanel ongletAConfirmer = new JPanel(new BorderLayout(0, 12));
+        ongletAConfirmer.setOpaque(false);
+        ongletAConfirmer.setBorder(BorderFactory.createEmptyBorder(12, 0, 0, 0));
+        ongletAConfirmer.add(Charte.libelle("Rendez-vous à venir que le patient n'a pas encore confirmés"),
+                BorderLayout.NORTH);
+        ongletAConfirmer.add(ElementsVue.tableau(aConfirmerTable), BorderLayout.CENTER);
+        ElementsVue.largeurs(aConfirmerTable, 80, 120, 90, 320, 170);
+
+        onglets.addTab("Agenda du jour", ongletJour);
+        onglets.addTab("À confirmer", ongletAConfirmer);
+        zone.add(onglets, BorderLayout.CENTER);
 
         // --- Actions sur le RDV sélectionné + légende ---
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
@@ -161,44 +183,65 @@ public class RendezVousView extends JFrame {
         String texteJour = jour.format(FORMAT_JOUR);
         libelleJour.setText(Character.toUpperCase(texteJour.charAt(0)) + texteJour.substring(1)
                 + (jour.equals(LocalDate.now()) ? "  (aujourd'hui)" : ""));
-        try {
+        LocalDate demande = jour;
+        appels.lire(() -> controller.agenda(demande), agenda -> {
+            if (!demande.equals(jour)) return; // l'utilisateur a déjà changé de jour
             model.setRowCount(0);
-            List<RendezVousDuJour> agenda = controller.agenda(jour);
             for (RendezVousDuJour rdv : agenda) {
                 model.addRow(new Object[]{rdv.rendezVousId(), rdv.heure(),
                         rdv.heure().plusMinutes(RendezVousServiceImpl.DUREE_MINUTES),
                         rdv.prenom() + " " + rdv.nom(), rdv.statut()});
             }
             compteur.setText(agenda.size() + " rendez-vous");
-        } catch (RuntimeException ex) {
-            erreur(ex);
-        }
+            chargerAConfirmer();
+        });
+    }
+
+    private void chargerAConfirmer() {
+        appels.lire(controller::aConfirmer, liste -> {
+            aConfirmerModel.setRowCount(0);
+            for (RendezVousAConfirmer rdv : liste) {
+                aConfirmerModel.addRow(new Object[]{rdv.rendezVousId(), rdv.date().format(FORMAT_DATE), rdv.heure(),
+                        rdv.prenom() + " " + rdv.nom(), rdv.telephone()});
+            }
+            onglets.setTitleAt(1, "À confirmer (" + liste.size() + ")");
+        });
     }
 
     // --- Nouveau RDV : choix du patient dans la liste (ou création), puis du créneau ---
     private void planifier() {
-        try {
-            PatientSecretariatDTO patient = choisirPatient();
+        appels.ecrire(controller::listerPatientsActifs, patients -> {
+            PatientSecretariatDTO patient = choisirPatient(patients);
             if (patient == null) return;
 
             JComboBox<PatientItem> choixPatient = new JComboBox<>();
             choixPatient.addItem(new PatientItem(patient));
+            placer("Nouveau rendez-vous", choixPatient, jour, null,
+                    c -> controller.planifier(patient.getId(), c.date(), c.heure()));
+        });
+    }
 
-            Creneau creneau = demanderCreneau("Nouveau rendez-vous", choixPatient);
-            if (creneau == null) return;
-
-            if (afficher(controller.planifier(patient.getId(), creneau.date(), creneau.heure()))) {
+    /**
+     * Demande un créneau puis l'enregistre. En cas de refus (créneau occupé, médecin indisponible),
+     * le message s'affiche et la fenêtre se rouvre avec la même saisie.
+     */
+    private void placer(String titre, JComboBox<?> champPatient, LocalDate dateInitiale, LocalTime heureInitiale,
+                        Function<Creneau, ResponseDTO<RendezVousDTO>> enregistrer) {
+        Creneau creneau = demanderCreneau(titre, champPatient, dateInitiale, heureInitiale);
+        if (creneau == null) return;
+        appels.ecrire(() -> enregistrer.apply(creneau), reponse -> {
+            if (afficher(reponse)) {
                 jour = creneau.date();
                 charger();
+            } else {
+                placer(titre, champPatient, creneau.date(), creneau.heure(), enregistrer);
             }
-        } catch (RuntimeException ex) {
-            erreur(ex);
-        }
+        });
     }
 
     /** Liste de tous les patients actifs, filtrée pendant la saisie ; renvoie null si annulé. */
-    private PatientSecretariatDTO choisirPatient() {
-        java.util.List<PatientSecretariatDTO> tous = new java.util.ArrayList<>(controller.listerPatientsActifs());
+    private PatientSecretariatDTO choisirPatient(List<PatientSecretariatDTO> patients) {
+        List<PatientSecretariatDTO> tous = new java.util.ArrayList<>(patients);
         DefaultListModel<PatientItem> modele = new DefaultListModel<>();
         JList<PatientItem> liste = new JList<>(modele);
         liste.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -294,39 +337,31 @@ public class RendezVousView extends JFrame {
     private void deplacer() {
         Long id = idSelectionne();
         if (id == null) return;
-        Creneau creneau = demanderCreneau("Déplacer le rendez-vous n° " + id, null);
-        if (creneau == null) return;
-        try {
-            if (afficher(controller.deplacer(id, creneau.date(), creneau.heure()))) {
-                jour = creneau.date();
-                charger();
-            }
-        } catch (RuntimeException ex) {
-            erreur(ex);
-        }
+        placer("Déplacer le rendez-vous n° " + id, null, dateSelectionnee(), null,
+                c -> controller.deplacer(id, c.date(), c.heure()));
     }
 
     private void agirSurSelection(Function<Long, ResponseDTO<RendezVousDTO>> action) {
         Long id = idSelectionne();
         if (id == null) return;
-        try {
-            if (afficher(action.apply(id))) {
+        appels.ecrire(() -> action.apply(id), reponse -> {
+            if (afficher(reponse)) {
                 charger();
             }
-        } catch (RuntimeException ex) {
-            erreur(ex);
-        }
+        });
     }
 
     /** Demande une date et une heure (créneaux de 30 min) ; renvoie null si annulé. */
-    private Creneau demanderCreneau(String titre, JComboBox<?> champPatient) {
-        JTextField date = Charte.champ(new JTextField(jour.format(FORMAT_DATE), 10));
+    private Creneau demanderCreneau(String titre, JComboBox<?> champPatient,
+                                    LocalDate dateInitiale, LocalTime heureInitiale) {
+        JTextField date = Charte.champ(new JTextField(dateInitiale.format(FORMAT_DATE), 10));
         JComboBox<LocalTime> heure = new JComboBox<>();
         if (champPatient != null) Charte.liste(champPatient);
         for (LocalTime h = RendezVousServiceImpl.OUVERTURE; !h.isAfter(RendezVousServiceImpl.DERNIER_CRENEAU);
              h = h.plusMinutes(RendezVousServiceImpl.DUREE_MINUTES)) {
             heure.addItem(h);
         }
+        if (heureInitiale != null) heure.setSelectedItem(heureInitiale);
         Charte.liste(heure);
 
         JPanel panel = new JPanel(new GridLayout(0, 2, 10, 8));
@@ -360,13 +395,26 @@ public class RendezVousView extends JFrame {
         return valide ? new Creneau(choisie[0], (LocalTime) heure.getSelectedItem()) : null;
     }
 
+    /** Tableau de l'onglet affiché : les actions portent sur sa ligne sélectionnée. */
+    private JTable tableCourante() {
+        return onglets.getSelectedIndex() == 1 ? aConfirmerTable : table;
+    }
+
     private Long idSelectionne() {
-        int row = table.getSelectedRow();
+        JTable courante = tableCourante();
+        int row = courante.getSelectedRow();
         if (row == -1) {
             JOptionPane.showMessageDialog(this, "Veuillez sélectionner un rendez-vous.");
             return null;
         }
-        return ((Number) model.getValueAt(table.convertRowIndexToModel(row), 0)).longValue();
+        return ((Number) courante.getModel().getValueAt(courante.convertRowIndexToModel(row), 0)).longValue();
+    }
+
+    /** Date du rendez-vous sélectionné : le jour affiché, ou la date de la ligne « À confirmer ». */
+    private LocalDate dateSelectionnee() {
+        if (tableCourante() == table) return jour;
+        int row = aConfirmerTable.convertRowIndexToModel(aConfirmerTable.getSelectedRow());
+        return LocalDate.parse((String) aConfirmerModel.getValueAt(row, 1), FORMAT_DATE);
     }
 
     /** Affiche le message de la réponse du service ; renvoie true en cas de succès. */
@@ -375,10 +423,6 @@ public class RendezVousView extends JFrame {
                 reponse.succes() ? "Succès" : "Échec",
                 reponse.succes() ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.ERROR_MESSAGE);
         return reponse.succes();
-    }
-
-    private void erreur(RuntimeException ex) {
-        JOptionPane.showMessageDialog(this, ex.getMessage(), "Erreur", JOptionPane.ERROR_MESSAGE);
     }
 
     private record Creneau(LocalDate date, LocalTime heure) { }

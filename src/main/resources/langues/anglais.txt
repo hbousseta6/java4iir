@@ -310,7 +310,7 @@ Impossible de placer un rendez-vous dans le passé. = An appointment cannot be s
 Le médecin est indisponible sur ce créneau. = The doctor is unavailable for this slot.
 Ce rendez-vous est {t0} : seul un rendez-vous planifié ou confirmé peut être modifié. = This appointment is {t0}: only a scheduled or confirmed appointment can be changed.
 Les rendez-vous sont possibles de {0} à {1}. = Appointments are available from {0} to {1}.
-Créneau déjà occupé : un rendez-vous existe de {0} à {1}. = Slot already taken: there is an appointment from {0} to {1}.
+Le créneau est déjà occupé pour ce médecin. Un rendez-vous existe de {0} à {1}. = This slot is already taken for this doctor. There is an appointment from {0} to {1}.
 
 # ----- Agenda et indisponibilités -----
 Rendez-vous du cabinet et indisponibilités du médecin = Practice appointments and doctor's unavailability
@@ -844,3 +844,27 @@ Connexion à la base de données impossible = Unable to connect to the database
 Erreur lors de la transaction JDBC = JDBC transaction error
 Le traitement transactionnel est obligatoire = A transactional operation is required
 Service utilisateur non configuré = User service not configured
+
+# ----- Rendez-vous à confirmer, liste des factures, dossier complet -----
+À confirmer = To confirm
+À confirmer ({n}) = To confirm ({n})
+Rendez-vous à venir que le patient n'a pas encore confirmés = Upcoming appointments not yet confirmed by the patient
+Aucun médecin enregistré : impossible de gérer les rendez-vous. = No doctor on file: appointments cannot be managed.
+Base indisponible = Database unavailable
+La base de données est indisponible. Vérifiez que MySQL est démarré. = The database is unavailable. Check that MySQL is running.
+Réessayer = Try again
+Toutes les factures = All invoices
+Effacer les filtres = Clear filters
+Tous = All
+Situation du patient = Patient's account
+page {n} / {n1} = page {n} / {n1}
+{n} facture(s). = {n} invoice(s).
+Aucune facture pour ces filtres. = No invoice matches these filters.
+La date de début doit être avant la date de fin. = The start date must be before the end date.
+Page demandée invalide. = Invalid page requested.
+Dossier n° {n} · créé le {t0} · médecin référent : {0} = Record no. {n} · created on {t0} · primary doctor: {0}
+Consultations ({n}) = Consultations ({n})
+Antécédents ({n}) = Medical history ({n})
+Notes cliniques = Clinical notes
+Depuis = Since
+Aucun élément dans ce dossier. = Nothing in this record.

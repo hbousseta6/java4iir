@@ -1,6 +1,8 @@
 package ma.dental_ops;
 
 import junit.framework.TestCase;
+import ma.dental_ops.common.enums.StatutFacture;
+import ma.dental_ops.dto.FiltreFacturesDTO;
 import ma.dental_ops.common.enums.StatutUtilisateur;
 import ma.dental_ops.common.security.Session;
 import ma.dental_ops.domain.Patient;
@@ -263,6 +265,27 @@ public class CaisseServiceTest extends TestCase {
         assertFalse(service.getHistoriquePaiements(1L).succes());
     }
 
+    public void testRechercheFacturesParStatutAvecReste() {
+        facture(1, "850.00", "300.00", "VALIDEE");
+        facture(2, "200.00", "200.00", "PAYEE");
+
+        var page = service.rechercherFactures(new FiltreFacturesDTO(null, null, StatutFacture.VALIDEE, 0, 25)).data();
+
+        assertEquals(1, page.totalItems());
+        assertEquals(new BigDecimal("550.00"), page.items().getFirst().getResteAPayer());
+    }
+
+    public void testRechercheFacturesPeriodeInverseeRefusee() {
+        LocalDate jour = LocalDate.now();
+        assertFalse(service.rechercherFactures(new FiltreFacturesDTO(jour, jour.minusDays(1), null, 0, 25)).succes());
+        assertFalse(service.rechercherFactures(new FiltreFacturesDTO(null, null, null, -1, 25)).succes());
+    }
+
+    public void testRechercheFacturesSansConnexionRefusee() {
+        Session.getInstance().deconnecter();
+        assertFalse(service.rechercherFactures(new FiltreFacturesDTO(null, null, null, 0, 25)).succes());
+    }
+
     /** Faux repository en mémoire : les factures de la liste, les paiements ajoutés à montantPaye. */
     private final class FakeFactureRepository implements FactureRepository {
         private final List<PaiementDTO> paiements = new ArrayList<>();
@@ -283,6 +306,12 @@ public class CaisseServiceTest extends TestCase {
             if (f.getMontantPaye().compareTo(f.getMontantTotal()) >= 0) f.setStatut("PAYEE");
             paiements.add(PaiementDTO.builder().id((long) paiements.size() + 1).factureId(factureId)
                     .patient("Youssef Alami").datePaiement(date).montant(montant).modePaiement(mode).build());
+        }
+
+        @Override public PageResult<FactureDTO> rechercherFactures(FiltreFacturesDTO filtre) {
+            List<FactureDTO> trouvees = factures.stream()
+                    .filter(f -> filtre.statut() == null || filtre.statut().name().equals(f.getStatut())).toList();
+            return new PageResult<>(trouvees, filtre.page(), filtre.taille(), trouvees.size());
         }
 
         @Override public List<PaiementDTO> findPaiementsDuJour(LocalDate date) {

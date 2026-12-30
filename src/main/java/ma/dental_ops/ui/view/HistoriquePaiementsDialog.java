@@ -77,7 +77,7 @@ public class HistoriquePaiementsDialog extends JDialog {
         setSize(720, 460);
         setLocationRelativeTo(parent);
 
-        charger(controller.historiquePaiements(facture.getId()));
+        new AppelService(this).lire(() -> controller.historiquePaiements(facture.getId()), this::charger);
     }
 
     private void charger(ResponseDTO<List<PaiementDTO>> reponse) {

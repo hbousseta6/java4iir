@@ -14,6 +14,8 @@ public class FactureDTO {
     /** Numéro attribué par la facturation (FAC-2026-00001). */
     private String numero;
     private Long patientId;
+    /** Nom du patient, rempli seulement dans la liste de toutes les factures. */
+    private String patient;
     private LocalDate dateFacture;
     private BigDecimal montantTotal;
     private BigDecimal montantPaye;
