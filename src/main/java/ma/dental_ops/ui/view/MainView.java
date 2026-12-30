@@ -14,16 +14,9 @@ import ma.dental_ops.dto.CaisseJourDTO;
 import ma.dental_ops.dto.PatientEnAttente;
 import ma.dental_ops.dto.ResponseDTO;
 import ma.dental_ops.dto.RendezVousDuJour;
-import ma.dental_ops.service.api.AntecedentMedicalService;
-import ma.dental_ops.service.api.CaisseService;
-import ma.dental_ops.service.api.ChargeService;
-import ma.dental_ops.service.api.ConsultationService;
-import ma.dental_ops.service.api.DashboardService;
+import ma.dental_ops.service.api.*;
+import ma.dental_ops.ui.controller.ConsultationController;
 import ma.dental_ops.ui.controller.FactureController;
-import ma.dental_ops.service.api.FileAttenteService;
-import ma.dental_ops.service.api.PatientService;
-import ma.dental_ops.service.api.RendezVousService;
-import ma.dental_ops.service.api.UtilisateurService;
 import ma.dental_ops.service.implementation.CaisseServiceImpl;
 import ma.dental_ops.ui.controller.ActeController;
 import ma.dental_ops.ui.controller.InterventionController;
@@ -1079,7 +1072,7 @@ public class MainView extends JFrame {
     /** @param aOuvrir consultation affichée tout de suite, ou null */
     private void ouvrirConsultations(Consultation aOuvrir) {
         afficher("Consultations", () -> {
-            ConsultationView vue = new ConsultationView(context.getBean(ConsultationService.class),
+            ConsultationView vue = new ConsultationView(context.getBean(ConsultationController.class),
                     context.getBean(InterventionController.class));
             if (aOuvrir != null) {
                 vue.ouvrir(aOuvrir);
@@ -1093,7 +1086,7 @@ public class MainView extends JFrame {
         new SwingWorker<Consultation, Void>() {
             @Override
             protected Consultation doInBackground() {
-                return context.getBean(ConsultationService.class).demarrer(rendezVousId);
+                return context.getBean(ConsultationController.class).demarrer(rendezVousId);
             }
 
             @Override

@@ -52,3 +52,21 @@ La migration cabinet conserve le numero V10 ; son ancien doublon V8 a ete retire
 Les complements Houda sont renommes V11 pour eviter le doublon de V10.
 Sur une ancienne base, un script deja applique ne doit pas etre rejoue au seul
 motif de son renommage : les ALTER TABLE correspondants ne sont pas idempotents.
+
+## Recette et presentation
+
+La recette automatique utilise une autre base, `dentalsoft_recette_test`, dans le
+conteneur de demonstration. Les patients et factures de presentation sont conserves.
+
+```powershell
+.\scripts\tester-recette.ps1
+```
+
+Voir [le bilan de recette](../tests/recette-achraf-2026-12-24.md) pour les controles et leurs limites.
+
+Parcours manuel : secretaire cree le patient et son RDV, enregistre l'arrivee ;
+medecin passe en cours, cree la consultation, saisit l'observation et ajoute les
+deux actes DEMO (400 + 450), puis cloture ; secretaire genere et valide la facture
+de 850 MAD, previsualise et encaisse 850 ; verifier le recu, le reste nul et les indicateurs.
+Lors d'une repetition hors horaires, utiliser un RDV fictif du jour prepare en amont,
+sans affaiblir le refus de reservation dans le passe.
