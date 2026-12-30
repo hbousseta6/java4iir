@@ -38,6 +38,10 @@ public interface UtilisateurRepository extends CrudRepository<Utilisateur, Long>
 
     void updateProfile(Long utilisateurId, String nom, String prenom, String telephone);
 
+    default void updateProfile(Long utilisateurId, String nom, String prenom, String telephone, String email) {
+        throw new UnsupportedOperationException("Modification de l’adresse e-mail non prise en charge");
+    }
+
     // ----- Gestion des comptes (US-18) -----
 
     /** Crée le compte avec la connexion de la transaction en cours. */

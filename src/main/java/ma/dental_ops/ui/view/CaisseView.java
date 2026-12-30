@@ -111,6 +111,9 @@ public class CaisseView extends JFrame {
         onglets.addTab("Factures patient", ongletFactures());
         onglets.addTab("Encaissements du jour", ongletJour());
         onglets.addTab("Toutes les factures", ongletToutes());
+        if (Session.getInstance().peut(Droit.CONSULTER_FINANCES)) {
+            onglets.addTab("Trésorerie", new IndicateursFinanciersPanel());
+        }
         onglets.addChangeListener(e -> {
             if (onglets.getSelectedIndex() == 1) chargerJour();
             if (onglets.getSelectedIndex() == 2) chargerToutes();
