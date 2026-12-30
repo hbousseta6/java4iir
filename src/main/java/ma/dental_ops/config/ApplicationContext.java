@@ -226,9 +226,21 @@ public final class ApplicationContext {
                 "service.caisse", CaisseService.class,
                 new Class<?>[]{FactureRepository.class, PatientRepository.class},
                 factureRepository, patientRepository));
+        // ----- Notifications (clés facultatives) -----
+        register(NotificationRepository.class, createOuDefaut("repository.notification", NotificationRepository.class,
+                "ma.dental_ops.repository.jdbcMySql.NotificationRepositoryImpl",
+                new Class<?>[]{JdbcConnectionFactory.class}, connectionFactory));
+        register(NotificationService.class, createOuDefaut("service.notification", NotificationService.class,
+                "ma.dental_ops.service.implementation.NotificationServiceImpl",
+                new Class<?>[]{NotificationRepository.class}, getBean(NotificationRepository.class)));
+        register(NotificationController.class, createOuDefaut("controller.notification", NotificationController.class,
+                "ma.dental_ops.ui.controller.NotificationController",
+                new Class<?>[]{NotificationService.class}, getBean(NotificationService.class)));
         register(ConsultationService.class, createOuDefaut("service.consultation", ConsultationService.class,
                 "ma.dental_ops.service.implementation.ConsultationServiceImpl",
-                new Class<?>[]{ConsultationRepository.class}, consultationRepository));
+                new Class<?>[]{ConsultationRepository.class, FactureDAO.class,
+                        NotificationRepository.class, TransactionManager.class},
+                consultationRepository, factureDAO, getBean(NotificationRepository.class), transactionManager));
         register(ActeRepository.class, createOuDefaut("repository.acte", ActeRepository.class,
                 "ma.dental_ops.repository.jdbcMySql.ActeRepositoryImpl",
                 new Class<?>[]{JdbcConnectionFactory.class}, connectionFactory));

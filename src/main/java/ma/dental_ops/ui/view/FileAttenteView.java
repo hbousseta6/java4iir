@@ -15,6 +15,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.function.BiConsumer;
+import java.util.function.LongConsumer;
 
 public class FileAttenteView extends JPanel {
     private static final DateTimeFormatter HEURE = DateTimeFormatter.ofPattern("HH:mm:ss");
@@ -30,12 +31,25 @@ public class FileAttenteView extends JPanel {
     private final JButton refresh = Charte.boutonSecondaire("Actualiser", IconeCharte.Type.HORLOGE);
 
     public FileAttenteView(FileAttenteService service) {
+        this(service, null);
+    }
+
+    /** @param demarrer reçoit l'id du rendez-vous choisi dans la file (médecin) ; null : bouton masqué */
+    public FileAttenteView(FileAttenteService service, LongConsumer demarrer) {
         super(new BorderLayout());
         this.controller = new FileAttenteController(service);
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT));
         controls.add(arrive);
         controls.add(absent);
         controls.add(enCours);
+        if (demarrer != null) {
+            JButton consultation = Charte.boutonPrincipal("Démarrer la consultation", IconeCharte.Type.DENT);
+            consultation.addActionListener(e -> {
+                Long id = idSelectionne(queueTable, 1);
+                if (id != null) demarrer.accept(id);
+            });
+            controls.add(consultation);
+        }
         controls.add(refresh);
         arrive.addActionListener(e -> agir(rdvTable, 0, controller::enregistrerArrivee));
         absent.addActionListener(e -> agir(rdvTable, 0, controller::marquerAbsent));
@@ -66,14 +80,19 @@ public class FileAttenteView extends JPanel {
     }
 
     private void agir(JTable table, int colonneId, BiConsumer<Long, LocalDate> operation) {
+        Long id = idSelectionne(table, colonneId);
+        if (id == null) return;
+        LocalDate jour = LocalDate.now();
+        actualiser(() -> operation.accept(id, jour));
+    }
+
+    private Long idSelectionne(JTable table, int colonneId) {
         int row = table.getSelectedRow();
         if (row < 0) {
             JOptionPane.showMessageDialog(this, "Sélectionnez un rendez-vous dans la liste correspondante.");
-            return;
+            return null;
         }
-        long id = ((Number) table.getModel().getValueAt(table.convertRowIndexToModel(row), colonneId)).longValue();
-        LocalDate jour = LocalDate.now();
-        actualiser(() -> operation.accept(id, jour));
+        return ((Number) table.getModel().getValueAt(table.convertRowIndexToModel(row), colonneId)).longValue();
     }
 
     private void actualiser(Runnable action) {

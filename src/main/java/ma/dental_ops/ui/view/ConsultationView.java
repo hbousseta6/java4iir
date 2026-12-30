@@ -116,6 +116,9 @@ public class ConsultationView extends JFrame {
                 int row = table.getSelectedRow();
                 if (row >= 0) model.setValueAt(validee.getStatut(), row, 4);
                 afficher(validee);
+                JOptionPane.showMessageDialog(this,
+                        "Consultation clôturée. Le secrétariat est prévenu pour la facturation.",
+                        "Consultations", JOptionPane.INFORMATION_MESSAGE);
             });
         });
         activer();
@@ -132,6 +135,22 @@ public class ConsultationView extends JFrame {
                 selection.setText(liste.isEmpty() ? "Aucune consultation." : "Sélectionnez une consultation.");
             });
         } catch (RuntimeException ex) { erreur(ex); }
+    }
+
+    /** Affiche la consultation démarrée depuis la file d'attente, sans numéro à saisir. */
+    public void ouvrir(Consultation c) {
+        dossier.setText(String.valueOf(c.getDossierId()));
+        rdv.setText(String.valueOf(c.getRendezVousId()));
+        executer(() -> service.lister(c.getDossierId()), liste -> {
+            consultations = liste;
+            remplir();
+            for (int i = 0; i < liste.size(); i++) {
+                if (liste.get(i).getIdConsultation().equals(c.getIdConsultation())) {
+                    table.setRowSelectionInterval(i, i);
+                    afficher(liste.get(i));
+                }
+            }
+        });
     }
 
     private void remplir() {
