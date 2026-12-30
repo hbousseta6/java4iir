@@ -12,7 +12,17 @@ public final class Session {
 
     private static final Session INSTANCE = new Session();
 
-    private Utilisateur utilisateurConnecte;
+    private volatile Utilisateur utilisateurConnecte;
+    // Zéro désigne la liste des administrateurs globaux.
+    private volatile long cibleComptes;
+
+    public long cibleComptes() { return cibleComptes; }
+
+    public void choisirCabinet(long id) {
+        exiger(Droit.GERER_UTILISATEURS);
+        if (id < 0) throw new IllegalArgumentException("Cabinet invalide");
+        cibleComptes = id;
+    }
 
     private Session() {
     }
@@ -22,6 +32,7 @@ public final class Session {
     }
 
     public void connecter(Utilisateur utilisateur) {
+        cibleComptes = 0;
         this.utilisateurConnecte = utilisateur;
     }
 

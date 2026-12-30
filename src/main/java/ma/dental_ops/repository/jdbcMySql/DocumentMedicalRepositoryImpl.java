@@ -33,7 +33,7 @@ public class DocumentMedicalRepositoryImpl implements DocumentMedicalRepository 
                 JOIN patient p ON p.id_patient = r.patient_id
                 LEFT JOIN dossier_medical d ON d.patient_id = p.id_patient
                 LEFT JOIN utilisateur u ON u.id_utilisateur = d.medecin_id
-                LEFT JOIN cabinet cb ON cb.id_cabinet = 1
+                LEFT JOIN cabinet cb ON cb.id_cabinet = @cabinet
                 WHERE c.id_consultation = ?
                 """;
         try (Connection c = connectionFactory.createConnection();

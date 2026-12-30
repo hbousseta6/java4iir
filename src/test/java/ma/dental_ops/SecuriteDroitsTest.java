@@ -29,9 +29,9 @@ public class SecuriteDroitsTest extends TestCase {
         assertFalse(RoleDroits.accorde(StatutUtilisateur.SECRETAIRE, Droit.DECLARER_INDISPONIBILITES));
     }
 
-    public void testAdministrateurATousLesDroits() {
+    public void testAdministrateurLimiteALaGestion() {
         for (Droit droit : Droit.values()) {
-            assertTrue(droit.name(), RoleDroits.accorde(StatutUtilisateur.ADMINISTRATEUR, droit));
+            assertEquals(droit.name(), droit == Droit.GERER_PROFIL || droit == Droit.GERER_UTILISATEURS, RoleDroits.accorde(StatutUtilisateur.ADMINISTRATEUR, droit));
         }
     }
 

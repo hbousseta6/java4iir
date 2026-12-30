@@ -21,4 +21,7 @@ public class Utilisateur {
     private String motDePasse;
     private StatutUtilisateur statutUtilisateur;
     private boolean actif;
+    private Long cabinetId;
+    private long revisionCompte;
+    private long revisionCabinet;
 }

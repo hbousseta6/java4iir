@@ -20,7 +20,7 @@ public class CabinetRepositoryImpl implements CabinetRepository {
 
     @Override
     public Cabinet find() {
-        String sql = "SELECT nom, adresse, telephone, email, logo_chemin FROM cabinet WHERE id_cabinet = 1";
+        String sql = "SELECT nom, adresse, telephone, email, logo_chemin FROM cabinet WHERE id_cabinet = @comptes";
         try (Connection connection = connectionFactory.createConnection();
              PreparedStatement statement = connection.prepareStatement(sql);
              ResultSet resultSet = statement.executeQuery()) {
@@ -41,10 +41,7 @@ public class CabinetRepositoryImpl implements CabinetRepository {
 
     @Override
     public void save(Cabinet cabinet) {
-        String sql = "INSERT INTO cabinet (id_cabinet, nom, adresse, telephone, email, logo_chemin) "
-                + "VALUES (1, ?, ?, ?, ?, ?) "
-                + "ON DUPLICATE KEY UPDATE nom = VALUES(nom), adresse = VALUES(adresse), "
-                + "telephone = VALUES(telephone), email = VALUES(email), logo_chemin = VALUES(logo_chemin)";
+        String sql = "UPDATE cabinet SET nom=?, adresse=?, telephone=?, email=?, logo_chemin=? WHERE id_cabinet=@comptes AND @administration=1";
         try (Connection connection = connectionFactory.createConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, cabinet.getNom());
@@ -52,7 +49,7 @@ public class CabinetRepositoryImpl implements CabinetRepository {
             statement.setString(3, cabinet.getTelephone());
             statement.setString(4, cabinet.getEmail());
             statement.setString(5, cabinet.getLogoChemin());
-            statement.executeUpdate();
+            if (statement.executeUpdate()!=1) throw new IllegalStateException("Sélectionnez un cabinet.");
         } catch (SQLException e) {
             throw new RuntimeException("Erreur lors de l'enregistrement des paramètres du cabinet", e);
         }

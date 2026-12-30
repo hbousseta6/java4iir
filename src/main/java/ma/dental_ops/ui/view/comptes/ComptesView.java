@@ -54,7 +54,8 @@ public class ComptesView extends JFrame {
     private final JLabel statMedecins = valeurStat();
     private final JLabel statSecretaires = valeurStat();
 
-    public ComptesView(GestionComptesController controller) {
+    private final boolean global = ma.dental_ops.common.security.Session.getInstance().cibleComptes()==0;
+    public ComptesView(GestionComptesController controller, Runnable choisir) {
         super("DentalSoft — Comptes et paramètres du cabinet");
         this.controller = controller;
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
@@ -63,8 +64,10 @@ public class ComptesView extends JFrame {
 
         BoutonCharte nouveau = Charte.boutonPrincipal("Nouveau compte", IconeCharte.Type.PLUS);
         nouveau.addActionListener(e -> nouveauCompte());
-        add(Charte.enTete(IconeCharte.Type.COMPTES, "Comptes et paramètres",
-                "Gérez les comptes du cabinet, leurs rôles et les informations du cabinet", nouveau), BorderLayout.NORTH);
+        var retour = Charte.boutonSecondaire("Changer", IconeCharte.Type.CHEVRON_GAUCHE);
+        retour.addActionListener(e -> choisir.run());
+        add(Charte.enTete(IconeCharte.Type.COMPTES, global ? "Administrateurs" : "Utilisateurs",
+                global ? "Comptes globaux de la plateforme" : "Comptes du cabinet sélectionné", retour, nouveau), BorderLayout.NORTH);
 
         JPanel centre = new JPanel(new BorderLayout(20, 0));
         centre.setOpaque(false);
@@ -156,12 +159,6 @@ public class ComptesView extends JFrame {
         carteCabinet.setOpaque(false);
         carteCabinet.setLayout(new BoxLayout(carteCabinet, BoxLayout.Y_AXIS));
         cabinet.add(carteCabinet, BorderLayout.CENTER);
-        BoutonCharte modifier = Charte.boutonSecondaire("Modifier les paramètres", IconeCharte.Type.REGLAGES);
-        modifier.addActionListener(e -> {
-            new CabinetParametresDialog(this, controller).setVisible(true);
-            chargerCabinet();
-        });
-        cabinet.add(modifier, BorderLayout.SOUTH);
         cabinet.setAlignmentX(Component.LEFT_ALIGNMENT);
         cabinet.setMaximumSize(new Dimension(Integer.MAX_VALUE, 330));
 
@@ -186,7 +183,7 @@ public class ComptesView extends JFrame {
         stats.setAlignmentX(Component.LEFT_ALIGNMENT);
         stats.setMaximumSize(new Dimension(Integer.MAX_VALUE, 280));
 
-        colonne.add(cabinet);
+        if (!global) colonne.add(cabinet);
         colonne.add(Box.createVerticalStrut(18));
         colonne.add(stats);
         colonne.add(Box.createVerticalGlue());
@@ -220,7 +217,7 @@ public class ComptesView extends JFrame {
         } catch (RuntimeException erreur) {
             ChampsFormulaire.message(this, erreur);
         }
-        chargerCabinet();
+        if (!global) chargerCabinet();
     }
 
     private void chargerCabinet() {

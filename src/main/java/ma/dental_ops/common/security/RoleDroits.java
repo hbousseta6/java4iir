@@ -17,7 +17,7 @@ import java.util.Set;
  *   <li>La secrétaire gère l'accueil, l'agenda et la caisse.</li>
  *   <li>Le médecin gère le suivi clinique et les charges, consulte
  *       seulement la facturation (PV-07).</li>
- *   <li>L'administrateur a tous les droits ; lui seul gère les comptes,
+ *   <li>L'administrateur est global ; lui seul gère les comptes,
  *       les rôles et les paramètres du cabinet (US-18).</li>
  * </ul>
  */
@@ -47,8 +47,8 @@ public final class RoleDroits {
                 Droit.GERER_REFERENTIELS,
                 Droit.DECLARER_INDISPONIBILITES
         ));
-        // Tous les droits, y compris ceux qui seront ajoutés plus tard.
-        DROITS_PAR_ROLE.put(StatutUtilisateur.ADMINISTRATEUR, EnumSet.allOf(Droit.class));
+        // Aucun accès aux dossiers, au planning, aux finances ou aux statistiques métier.
+        DROITS_PAR_ROLE.put(StatutUtilisateur.ADMINISTRATEUR, EnumSet.of(Droit.GERER_PROFIL, Droit.GERER_UTILISATEURS));
     }
 
     private RoleDroits() {
