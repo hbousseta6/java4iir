@@ -348,7 +348,16 @@ ID RDV = Appt. ID
 Position = Position
 Heure d'arrivée = Arrival time
 Enregistrer l'arrivée = Record arrival
-Passer en cours = Start consultation
+Passer en cours = Call patient
+Démarrer la consultation = Start consultation
+Ce patient n'a pas de dossier médical. = This patient has no medical record.
+Consultation clôturée. Le secrétariat est prévenu pour la facturation. = Consultation closed. The front desk has been notified for invoicing.
+# ----- Notifications -----
+Notifications = Notifications
+Aucune nouvelle notification. = No new notifications.
+Situation financière mise à jour = Financial status updated
+Consultation de {0} clôturée : facture {1} à valider, {2} = Consultation of {0} closed: invoice {1} to validate, {2}
+Consultation de {0} clôturée sans acte à facturer. = Consultation of {0} closed with no procedure to invoice.
 Sélectionnez un rendez-vous dans la liste correspondante. = Select an appointment in the matching list.
 
 # ----- Consultations et interventions -----

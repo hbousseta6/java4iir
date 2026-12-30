@@ -14,7 +14,7 @@ public class IconeCharte implements Icon {
     public enum Type { CALENDRIER, UTILISATEURS, PLUS, CRAYON, CLE, ALIMENTATION, REGLAGES, RECHERCHE, CHEVRON_GAUCHE, CHEVRON_DROITE, CORBEILLE, BATIMENT, HORLOGE,
         MAISON, DENT, DOCUMENT, PRESSE_PAPIERS, LISTE, FACTURE, PORTEFEUILLE, GRAPHIQUE, TENDANCE, UTILISATEUR, LIVRE,
         FLECHE_DROITE, FLECHE_HAUT, FLECHE_BAS, CHEVRON_BAS,
-        CURSEURS, INFO, ENVELOPPE, TELEPHONE, COMPTES, GLOBE }
+        CURSEURS, INFO, ENVELOPPE, TELEPHONE, COMPTES, GLOBE, CLOCHE }
 
     private final Type type;
     private final int taille;
@@ -46,6 +46,16 @@ public class IconeCharte implements Icon {
         g2.setColor(couleur);
         g2.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         switch (type) {
+            case CLOCHE -> {
+                Path2D p = new Path2D.Double();
+                p.moveTo(4, 17);
+                p.curveTo(6, 15, 6, 13, 6, 10);
+                p.curveTo(6, 2, 18, 2, 18, 10);
+                p.curveTo(18, 13, 18, 15, 20, 17);
+                p.closePath();
+                g2.draw(p);
+                g2.draw(new Arc2D.Double(9.5, 17, 5, 4, 180, 180, Arc2D.OPEN));
+            }
             case CALENDRIER -> {
                 g2.draw(new RoundRectangle2D.Double(3, 5, 18, 16, 4, 4));
                 g2.drawLine(3, 10, 21, 10);

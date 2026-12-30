@@ -7,6 +7,7 @@ import ma.dental_ops.common.security.Session;
 import ma.dental_ops.config.ApplicationContext;
 import ma.dental_ops.config.PreferencesUtilisateur;
 import ma.dental_ops.config.ThemeConfig;
+import ma.dental_ops.domain.Consultation;
 import ma.dental_ops.domain.Facture;
 import ma.dental_ops.domain.Utilisateur;
 import ma.dental_ops.dto.CaisseJourDTO;
@@ -34,6 +35,7 @@ import ma.dental_ops.ui.controller.CertificatMedicalController;
 import ma.dental_ops.ui.controller.ChargeController;
 import ma.dental_ops.ui.controller.DashboardController;
 import ma.dental_ops.ui.controller.GestionComptesController;
+import ma.dental_ops.ui.controller.NotificationController;
 import ma.dental_ops.ui.controller.OrdonnanceController;
 import ma.dental_ops.ui.controller.PatientController;
 import ma.dental_ops.ui.controller.RapportController;
@@ -184,8 +186,7 @@ public class MainView extends JFrame {
         Section medical = new Section("Médical");
         if (session.peut(Droit.GERER_CONSULTATIONS)) {
             medical.ajouter("Consultations", IconeCharte.Type.DENT,
-                    () -> afficher("Consultations", () -> new ConsultationView(context.getBean(ConsultationService.class),
-                            context.getBean(InterventionController.class))));
+                    () -> ouvrirConsultations(null));
         }
         if (session.peut(Droit.GERER_DOSSIER_MEDICAL)) {
             medical.ajouter("Antécédents médicaux", IconeCharte.Type.PRESSE_PAPIERS,
@@ -303,6 +304,9 @@ public class MainView extends JFrame {
             sep.setPreferredSize(new Dimension(1, 32));
             sep.setForeground(Charte.BORDURE);
             droite.add(sep);
+        }
+        if (utilisateur() != null && utilisateur().getStatutUtilisateur() == StatutUtilisateur.SECRETAIRE) {
+            droite.add(new ClocheNotifications(context.getBean(NotificationController.class), this::ouvrirFacturation));
         }
         droite.add(blocUtilisateur());
         barre.add(droite, BorderLayout.EAST);
@@ -1053,7 +1057,8 @@ public class MainView extends JFrame {
 
     private void ouvrirFacturation() {
         afficher("Factures", () -> ThemeConfig.avecThemeClair(
-                () -> new FactureView(context.getBean(FactureController.class))));
+                () -> new FactureView(context.getBean(FactureController.class),
+                        () -> context.getBean(GestionComptesController.class).getParametresCabinet())));
     }
 
     private void ouvrirCaisse() {
@@ -1067,7 +1072,42 @@ public class MainView extends JFrame {
     }
 
     private FileAttenteView creerFileAttente() {
-        return new FileAttenteView(context.getBean(FileAttenteService.class));
+        return new FileAttenteView(context.getBean(FileAttenteService.class),
+                session.peut(Droit.GERER_CONSULTATIONS) ? this::demarrerConsultation : null);
+    }
+
+    /** @param aOuvrir consultation affichée tout de suite, ou null */
+    private void ouvrirConsultations(Consultation aOuvrir) {
+        afficher("Consultations", () -> {
+            ConsultationView vue = new ConsultationView(context.getBean(ConsultationService.class),
+                    context.getBean(InterventionController.class));
+            if (aOuvrir != null) {
+                vue.ouvrir(aOuvrir);
+            }
+            return vue;
+        });
+    }
+
+    /** File d'attente : appelle le patient, crée sa consultation et l'affiche. */
+    private void demarrerConsultation(long rendezVousId) {
+        new SwingWorker<Consultation, Void>() {
+            @Override
+            protected Consultation doInBackground() {
+                return context.getBean(ConsultationService.class).demarrer(rendezVousId);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    ouvrirConsultations(get());
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } catch (java.util.concurrent.ExecutionException e) {
+                    JOptionPane.showMessageDialog(MainView.this, e.getCause().getMessage(),
+                            "Consultations", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
     }
 
     /** Statistiques sur une période (US-16) : l'ancien tableau de bord, sans sa barre latérale. */
