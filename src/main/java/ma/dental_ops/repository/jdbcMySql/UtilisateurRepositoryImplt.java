@@ -151,9 +151,14 @@ public class UtilisateurRepositoryImplt implements UtilisateurRepository {
             String prenom,
             String telephone) {
 
+        updateProfile(utilisateurId, nom, prenom, telephone, null);
+    }
+
+    @Override
+    public void updateProfile(Long utilisateurId, String nom, String prenom, String telephone, String email) {
         String sql =
                 "UPDATE utilisateur " +
-                        "SET nom_utilisateur = ?, prenom_utilisateur = ?, telephone = ? " +
+                        "SET nom_utilisateur = ?, prenom_utilisateur = ?, telephone = ?, email = COALESCE(?, email) " +
                         "WHERE id_utilisateur = ?";
 
         try (Connection connection = connectionFactory.createConnection();
@@ -162,13 +167,17 @@ public class UtilisateurRepositoryImplt implements UtilisateurRepository {
             statement.setString(1, nom);
             statement.setString(2, prenom);
             statement.setString(3, telephone);
-            statement.setObject(4, utilisateurId);
+            statement.setString(4, email);
+            statement.setObject(5, utilisateurId);
 
             if (statement.executeUpdate() != 1) {
                 throw new IllegalArgumentException("Utilisateur introuvable");
             }
 
         } catch (SQLException e) {
+            if (e.getErrorCode() == 1062 || "23505".equals(e.getSQLState())) {
+                throw new IllegalArgumentException("Adresse e-mail déjà utilisée", e);
+            }
             throw new RuntimeException(
                     "Erreur lors de la mise à jour du profil", e);
         }
