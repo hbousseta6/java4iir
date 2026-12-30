@@ -16,6 +16,11 @@ public class UtilisateurController {
 
     }
 
+    public Utilisateur enregistrerProfil(Long id, String nom, String prenom, String telephone, String email) {
+        if (service == null) throw new IllegalStateException("Service utilisateur non configuré");
+        return service.updateProfile(id, nom, prenom, telephone, email);
+    }
+
     public Utilisateur enregistrerProfil(Long id, String nom, String prenom, String telephone) {
         if (service == null) throw new IllegalStateException("Service utilisateur non configuré");
         return service.updateProfile(id, nom, prenom, telephone);

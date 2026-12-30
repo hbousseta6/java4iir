@@ -449,6 +449,10 @@ public class MainView extends JFrame {
         page.add(indicateurs, c);
 
         c.gridy = 2;
+        if (session.peut(Droit.CONSULTER_FINANCES)) {
+            page.add(new IndicateursFinanciersPanel(), c);
+            c.gridy++;
+        }
         c.weighty = 1;
         c.fill = GridBagConstraints.BOTH;
         page.add(blocBas(), c);
