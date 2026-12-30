@@ -22,6 +22,8 @@ public class AntecedentView extends JFrame {
     private static final String[] TYPES = {"Médical", "Chirurgical", "Familial", "Dentaire", "Allergie", "Autre"};
 
     private final AntecedentController controller;
+    /** Patient imposé par la page du patient ; null : choix dans la liste. */
+    private final PatientSecretariatDTO patientFixe;
 
     private final JComboBox<PatientItem> patientCombo = Charte.liste(new JComboBox<>());
     private final JComboBox<String> typeCombo = Charte.liste(new JComboBox<>(TYPES));
@@ -44,7 +46,13 @@ public class AntecedentView extends JFrame {
     private JButton btnEnregistrer;
 
     public AntecedentView(AntecedentController controller) {
+        this(controller, null);
+    }
+
+    /** Onglet de la page du patient : sans en-tête ni choix du patient. */
+    public AntecedentView(AntecedentController controller, PatientSecretariatDTO patientFixe) {
         this.controller = controller;
+        this.patientFixe = patientFixe;
 
         setTitle("DentalSoft - Antécédents médicaux");
         setSize(1000, 680);
@@ -58,12 +66,15 @@ public class AntecedentView extends JFrame {
 
     private void construireInterface() {
         setLayout(new BorderLayout());
-        add(Charte.enTete(IconeCharte.Type.UTILISATEURS, "Antécédents médicaux",
-                "Historique médical du patient, rattaché à son dossier"), BorderLayout.NORTH);
+        if (patientFixe == null) {
+            add(Charte.enTete(IconeCharte.Type.UTILISATEURS, "Antécédents médicaux",
+                    "Historique médical du patient, rattaché à son dossier"), BorderLayout.NORTH);
+        }
 
         JPanel centre = new JPanel(new BorderLayout(0, 16));
         centre.setOpaque(false);
-        centre.setBorder(BorderFactory.createEmptyBorder(0, 28, 24, 28));
+        centre.setBorder(patientFixe == null ? BorderFactory.createEmptyBorder(0, 28, 24, 28)
+                : DossierPatientView.margeOnglet());
         centre.add(construireFormulaire(), BorderLayout.NORTH);
         centre.add(construireTable(), BorderLayout.CENTER);
         add(centre, BorderLayout.CENTER);
@@ -91,10 +102,21 @@ public class AntecedentView extends JFrame {
         observationsArea.setBorder(Charte.bordureChamp());
         dateDebutField.setToolTipText("Format JJ/MM/AAAA (facultatif)");
 
-        ajouterChamp(champs, c, 0, 0, "Patient", patientCombo);
-        ajouterChamp(champs, c, 1, 0, "Type d'antécédent", typeCombo);
-        ajouterChamp(champs, c, 0, 1, "Description *", descriptionField);
-        ajouterChamp(champs, c, 1, 1, "Depuis le (JJ/MM/AAAA)", dateDebutField);
+        if (patientFixe == null) {
+            ajouterChamp(champs, c, 0, 0, "Patient", patientCombo);
+            ajouterChamp(champs, c, 1, 0, "Type d'antécédent", typeCombo);
+            ajouterChamp(champs, c, 0, 1, "Description *", descriptionField);
+            ajouterChamp(champs, c, 1, 1, "Depuis le (JJ/MM/AAAA)", dateDebutField);
+        } else {
+            ajouterChamp(champs, c, 0, 0, "Type d'antécédent", typeCombo);
+            ajouterChamp(champs, c, 1, 0, "Depuis le (JJ/MM/AAAA)", dateDebutField);
+            c.gridx = 0;
+            c.gridwidth = 2;
+            c.gridy = 2;
+            champs.add(Charte.libelle("Description *"), c);
+            c.gridy = 3;
+            champs.add(descriptionField, c);
+        }
         c.gridx = 0;
         c.gridy = 4;
         c.gridwidth = 2;
@@ -156,7 +178,7 @@ public class AntecedentView extends JFrame {
 
     private void chargerPatients() {
         try {
-            for (PatientSecretariatDTO p : controller.getPatients()) {
+            for (PatientSecretariatDTO p : patientFixe == null ? controller.getPatients() : List.of(patientFixe)) {
                 patientCombo.addItem(new PatientItem(p.getId(), p.getNom() + " " + p.getPrenom()));
             }
             chargerTable();
