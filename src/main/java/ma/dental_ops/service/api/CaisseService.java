@@ -2,6 +2,8 @@ package ma.dental_ops.service.api;
 
 import ma.dental_ops.dto.CaisseJourDTO;
 import ma.dental_ops.dto.FactureDTO;
+import ma.dental_ops.dto.FiltreFacturesDTO;
+import ma.dental_ops.dto.PageResult;
 import ma.dental_ops.dto.PaiementDTO;
 import ma.dental_ops.dto.PaiementRequestDTO;
 import ma.dental_ops.dto.ResponseDTO;
@@ -31,4 +33,7 @@ public interface CaisseService {
 
     // US-13 : historique des paiements d'une facture (pour le suivi et les reçus)
     ResponseDTO<List<PaiementDTO>> getHistoriquePaiements(Long factureId);
+
+    // SCRUM-124 : toutes les factures, filtrées par période et par statut, page par page
+    ResponseDTO<PageResult<FactureDTO>> rechercherFactures(FiltreFacturesDTO filtre);
 }

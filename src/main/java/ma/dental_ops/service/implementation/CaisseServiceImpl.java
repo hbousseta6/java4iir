@@ -6,6 +6,8 @@ import ma.dental_ops.common.security.Session;
 import ma.dental_ops.domain.Patient;
 import ma.dental_ops.dto.CaisseJourDTO;
 import ma.dental_ops.dto.FactureDTO;
+import ma.dental_ops.dto.FiltreFacturesDTO;
+import ma.dental_ops.dto.PageResult;
 import ma.dental_ops.dto.PaiementDTO;
 import ma.dental_ops.dto.PaiementRequestDTO;
 import ma.dental_ops.dto.ResponseDTO;
@@ -13,6 +15,7 @@ import ma.dental_ops.dto.SituationFinanciereDTO;
 import ma.dental_ops.repository.api.FactureRepository;
 import ma.dental_ops.repository.api.PatientRepository;
 import ma.dental_ops.service.api.CaisseService;
+import ma.dental_ops.service.shared.exception.BaseIndisponibleException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -93,6 +96,7 @@ public class CaisseServiceImpl implements CaisseService {
                     : reste.signum() > 0 ? "Reste à payer : " + formaterMAD(reste) + "." : "Patient à jour de ses paiements.";
             return ResponseDTO.succes(situation, message);
         } catch (RuntimeException e) {
+            BaseIndisponibleException.siPanne(e);
             return ResponseDTO.echec(e.getMessage());
         }
     }
@@ -164,6 +168,7 @@ public class CaisseServiceImpl implements CaisseService {
                     : "Reste à payer : " + formaterMAD(apres.getResteAPayer()) + ".");
             return ResponseDTO.succes(apres, message);
         } catch (RuntimeException e) {
+            BaseIndisponibleException.siPanne(e);
             return ResponseDTO.echec(e.getMessage());
         }
     }
@@ -198,6 +203,7 @@ public class CaisseServiceImpl implements CaisseService {
                     : paiements.size() + " paiement(s) : " + formaterMAD(total) + ".";
             return ResponseDTO.succes(caisse, message);
         } catch (RuntimeException e) {
+            BaseIndisponibleException.siPanne(e);
             return ResponseDTO.echec(e.getMessage());
         }
     }
@@ -218,6 +224,28 @@ public class CaisseServiceImpl implements CaisseService {
                     : paiements.size() + " paiement(s) enregistré(s).";
             return ResponseDTO.succes(paiements, message);
         } catch (RuntimeException e) {
+            BaseIndisponibleException.siPanne(e);
+            return ResponseDTO.echec(e.getMessage());
+        }
+    }
+
+    @Override
+    public ResponseDTO<PageResult<FactureDTO>> rechercherFactures(FiltreFacturesDTO filtre) {
+        try {
+            Session.getInstance().exiger(Droit.CONSULTER_FINANCES);
+            if (filtre == null || filtre.page() < 0 || filtre.taille() < 1 || filtre.taille() > 500) {
+                return ResponseDTO.echec("Page demandée invalide.");
+            }
+            if (filtre.du() != null && filtre.au() != null && filtre.du().isAfter(filtre.au())) {
+                return ResponseDTO.echec("La date de début doit être avant la date de fin.");
+            }
+            PageResult<FactureDTO> page = factureRepository.rechercherFactures(filtre);
+            page.items().forEach(CaisseServiceImpl::calculerReste);
+            return ResponseDTO.succes(page, page.totalItems() == 0
+                    ? "Aucune facture pour ces filtres."
+                    : page.totalItems() + " facture(s).");
+        } catch (RuntimeException e) {
+            BaseIndisponibleException.siPanne(e);
             return ResponseDTO.echec(e.getMessage());
         }
     }

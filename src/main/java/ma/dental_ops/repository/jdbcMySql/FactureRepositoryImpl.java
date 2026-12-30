@@ -2,6 +2,8 @@ package ma.dental_ops.repository.jdbcMySql;
 
 import ma.dental_ops.config.JdbcConnectionFactory;
 import ma.dental_ops.dto.FactureDTO;
+import ma.dental_ops.dto.FiltreFacturesDTO;
+import ma.dental_ops.dto.PageResult;
 import ma.dental_ops.dto.PaiementDTO;
 import ma.dental_ops.repository.api.FactureRepository;
 
@@ -201,6 +203,65 @@ public class FactureRepositoryImpl implements FactureRepository {
             throw new RuntimeException("Erreur lors du chargement de l'historique des paiements", e);
         }
         return paiements;
+    }
+
+    @Override
+    public PageResult<FactureDTO> rechercherFactures(FiltreFacturesDTO filtre) {
+        // Le même filtre sert au comptage et à la page : le total reste cohérent avec la liste.
+        StringBuilder where = new StringBuilder(" WHERE 1 = 1");
+        List<Object> valeurs = new ArrayList<>();
+        if (filtre.du() != null) {
+            where.append(" AND f.date_facture >= ?");
+            valeurs.add(Date.valueOf(filtre.du()));
+        }
+        if (filtre.au() != null) {
+            where.append(" AND f.date_facture <= ?");
+            valeurs.add(Date.valueOf(filtre.au()));
+        }
+        if (filtre.statut() != null) {
+            where.append(" AND f.statut = ?");
+            valeurs.add(filtre.statut().name());
+        }
+        String sqlTotal = "SELECT COUNT(*) FROM facture f" + where;
+        String sqlPage = """
+            SELECT f.id_facture, f.numero, f.patient_id, f.patient_nom, f.date_facture, f.montant_total, f.statut,
+                   (SELECT COALESCE(SUM(p.montant), 0) FROM paiement p
+                    WHERE p.facture_id = f.id_facture AND p.statut = 'PAYE') AS montant_paye
+            FROM facture f
+            """ + where + " ORDER BY f.date_facture DESC, f.id_facture DESC LIMIT ? OFFSET ?";
+
+        try (Connection cn = connectionFactory.createConnection()) {
+            long total;
+            try (PreparedStatement ps = cn.prepareStatement(sqlTotal)) {
+                remplir(ps, valeurs);
+                try (ResultSet rs = ps.executeQuery()) {
+                    rs.next();
+                    total = rs.getLong(1);
+                }
+            }
+            List<FactureDTO> factures = new ArrayList<>();
+            try (PreparedStatement ps = cn.prepareStatement(sqlPage)) {
+                remplir(ps, valeurs);
+                ps.setInt(valeurs.size() + 1, filtre.taille());
+                ps.setLong(valeurs.size() + 2, (long) filtre.page() * filtre.taille());
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        FactureDTO facture = mapFacture(rs);
+                        facture.setPatient(rs.getString("patient_nom"));
+                        factures.add(facture);
+                    }
+                }
+            }
+            return new PageResult<>(factures, filtre.page(), filtre.taille(), total);
+        } catch (SQLException e) {
+            throw new RuntimeException("Erreur lors de la recherche des factures", e);
+        }
+    }
+
+    private static void remplir(PreparedStatement ps, List<Object> valeurs) throws SQLException {
+        for (int i = 0; i < valeurs.size(); i++) {
+            ps.setObject(i + 1, valeurs.get(i));
+        }
     }
 
     private static PaiementDTO mapPaiement(ResultSet rs) throws SQLException {

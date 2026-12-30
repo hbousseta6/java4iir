@@ -2,9 +2,11 @@ package ma.dental_ops.ui.view;
 
 import ma.dental_ops.common.enums.Droit;
 import ma.dental_ops.common.enums.ModePaiement;
+import ma.dental_ops.common.enums.StatutFacture;
 import ma.dental_ops.common.security.Session;
 import ma.dental_ops.dto.CaisseJourDTO;
 import ma.dental_ops.dto.FactureDTO;
+import ma.dental_ops.dto.FiltreFacturesDTO;
 import ma.dental_ops.dto.PaiementDTO;
 import ma.dental_ops.dto.PaiementRequestDTO;
 import ma.dental_ops.dto.PatientSecretariatDTO;
@@ -22,7 +24,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
-import java.util.List;
 
 import static ma.dental_ops.service.implementation.CaisseServiceImpl.formaterMAD;
 
@@ -30,7 +31,8 @@ import static ma.dental_ops.service.implementation.CaisseServiceImpl.formaterMAD
  * E-03 / E-06 — Caisse (aux couleurs de la charte, chap. 3.2) :
  * <ul>
  *   <li>onglet « Factures patient » : situation financière (BF-31) et encaissement des factures validées ;</li>
- *   <li>onglet « Encaissements du jour » : total encaissé par mode de paiement et détail.</li>
+ *   <li>onglet « Encaissements du jour » : total encaissé par mode de paiement et détail ;</li>
+ *   <li>onglet « Toutes les factures » : liste paginée, filtrée par période et par statut.</li>
  * </ul>
  * Les factures sont générées, validées et annulées dans l'écran Facturation (FacturationService) :
  * le bouton « Facturation » l'ouvre. La secrétaire encaisse (G) ; le médecin consulte (C).
@@ -73,6 +75,23 @@ public class CaisseView extends JFrame {
     private final JLabel messageJour = new JLabel(" ");
     private LocalDate jour = LocalDate.now();
 
+    // --- Onglet Toutes les factures (SCRUM-124) ---
+    private static final int TAILLE_PAGE = 25;
+    private final JTextField filtreDu = Charte.champ(new JTextField(9));
+    private final JTextField filtreAu = Charte.champ(new JTextField(9));
+    private final JComboBox<FiltreStatut> filtreStatut = new JComboBox<>(FiltreStatut.values());
+    private final DefaultTableModel toutesModel =
+            tableModel("idPatient", "N° facture", "Date", "Patient", "Montant", "Réglé", "Reste", "Statut");
+    private final JTable toutesTable = new JTable(toutesModel);
+    private final JLabel messageToutes = new JLabel(" ");
+    private final JLabel pagination = new JLabel(" ");
+    private final JButton pagePrecedente = Charte.boutonSecondaire("", IconeCharte.Type.CHEVRON_GAUCHE);
+    private final JButton pageSuivante = Charte.boutonSecondaire("", IconeCharte.Type.CHEVRON_DROITE);
+    private FiltreFacturesDTO filtre = new FiltreFacturesDTO(null, null, null, 0, TAILLE_PAGE);
+
+    private final JTabbedPane onglets = ElementsVue.onglets();
+    private final AppelService appels = new AppelService(this);
+
     public CaisseView(CaisseController controller) {
         this(controller, null);
     }
@@ -89,16 +108,18 @@ public class CaisseView extends JFrame {
 
         JPanel zone = ElementsVue.zoneTravail(entete());
 
-        JTabbedPane onglets = ElementsVue.onglets();
         onglets.addTab("Factures patient", ongletFactures());
         onglets.addTab("Encaissements du jour", ongletJour());
-        onglets.addChangeListener(e -> { if (onglets.getSelectedIndex() == 1) chargerJour(); });
+        onglets.addTab("Toutes les factures", ongletToutes());
+        onglets.addChangeListener(e -> {
+            if (onglets.getSelectedIndex() == 1) chargerJour();
+            if (onglets.getSelectedIndex() == 2) chargerToutes();
+        });
         zone.add(onglets, BorderLayout.CENTER);
         setContentPane(zone);
 
         chargerPatients();
         afficherSituation(null);
-        chargerJour();
     }
 
     // =================================================================
@@ -252,21 +273,164 @@ public class CaisseView extends JFrame {
         return panneau;
     }
 
+    private JComponent ongletToutes() {
+        JPanel panneau = new JPanel(new BorderLayout(0, 12));
+        panneau.setBackground(Charte.FOND);
+        panneau.setBorder(BorderFactory.createEmptyBorder(12, 8, 8, 8));
+
+        JButton filtrer = Charte.boutonPrincipal("Filtrer", null);
+        JButton effacer = Charte.boutonSecondaire("Effacer les filtres", null);
+        filtreDu.setToolTipText("jj/mm/aaaa");
+        filtreAu.setToolTipText("jj/mm/aaaa");
+        Charte.liste(filtreStatut);
+        filtrer.addActionListener(e -> filtrer());
+        filtreDu.addActionListener(e -> filtrer());
+        filtreAu.addActionListener(e -> filtrer());
+        effacer.addActionListener(e -> {
+            filtreDu.setText("");
+            filtreAu.setText("");
+            filtreStatut.setSelectedItem(FiltreStatut.TOUS);
+            filtrer();
+        });
+        JPanel filtres = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        filtres.setOpaque(false);
+        filtres.add(Charte.libelle("Du"));
+        filtres.add(filtreDu);
+        filtres.add(Charte.libelle("au"));
+        filtres.add(filtreAu);
+        filtres.add(Charte.libelle("Statut"));
+        filtres.add(filtreStatut);
+        filtres.add(filtrer);
+        filtres.add(effacer);
+
+        toutesTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        JComponent liste = ElementsVue.tableau(toutesTable);
+        ElementsVue.alignerADroite(toutesTable, 4, 5, 6);
+        ElementsVue.badgeStatut(toutesTable, 7);
+        toutesTable.removeColumn(toutesTable.getColumnModel().getColumn(COL_ID));
+        ElementsVue.largeurs(toutesTable, 140, 100, 220, 130, 130, 130, 110);
+
+        JButton situationPatient = Charte.boutonSecondaire("Situation du patient", null);
+        situationPatient.addActionListener(e -> ouvrirPatientDeLaFacture());
+        pagePrecedente.setToolTipText("Page précédente");
+        pageSuivante.setToolTipText("Page suivante");
+        pagePrecedente.addActionListener(e -> allerALaPage(filtre.page() - 1));
+        pageSuivante.addActionListener(e -> allerALaPage(filtre.page() + 1));
+        pagePrecedente.setDisabledIcon(new IconeCharte(IconeCharte.Type.CHEVRON_GAUCHE, 16, Charte.BORDURE));
+        pageSuivante.setDisabledIcon(new IconeCharte(IconeCharte.Type.CHEVRON_DROITE, 16, Charte.BORDURE));
+        pagePrecedente.setEnabled(false);
+        pageSuivante.setEnabled(false);
+        pagination.setFont(Charte.TEXTE_NORMAL);
+        pagination.setForeground(Charte.TEXTE_SECONDAIRE);
+        messageToutes.setFont(Charte.TEXTE_NORMAL);
+
+        JPanel gauche = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        gauche.setOpaque(false);
+        gauche.add(situationPatient);
+        gauche.add(messageToutes);
+        JPanel droite = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        droite.setOpaque(false);
+        droite.add(pagePrecedente);
+        droite.add(pagination);
+        droite.add(pageSuivante);
+        JPanel bas = new JPanel(new BorderLayout());
+        bas.setOpaque(false);
+        bas.add(gauche, BorderLayout.WEST);
+        bas.add(droite, BorderLayout.EAST);
+
+        panneau.add(filtres, BorderLayout.NORTH);
+        panneau.add(liste, BorderLayout.CENTER);
+        panneau.add(bas, BorderLayout.SOUTH);
+        return panneau;
+    }
+
     // =================================================================
     // Chargements
     // =================================================================
 
-    private void chargerPatients() {
+    private void filtrer() {
+        LocalDate du;
+        LocalDate au;
         try {
-            List<PatientSecretariatDTO> patients = controller.rechercherPatients(recherche.getText().trim());
+            du = dateOuNull(filtreDu);
+            au = dateOuNull(filtreAu);
+        } catch (DateTimeParseException ex) {
+            JOptionPane.showMessageDialog(this, "Date invalide : utilisez le format jj/mm/aaaa.");
+            return;
+        }
+        FiltreStatut choisi = (FiltreStatut) filtreStatut.getSelectedItem();
+        filtre = new FiltreFacturesDTO(du, au, choisi == null ? null : choisi.statut, 0, TAILLE_PAGE);
+        chargerToutes();
+    }
+
+    private void allerALaPage(int page) {
+        filtre = new FiltreFacturesDTO(filtre.du(), filtre.au(), filtre.statut(), page, TAILLE_PAGE);
+        chargerToutes();
+    }
+
+    private void chargerToutes() {
+        FiltreFacturesDTO demande = filtre;
+        appels.lire(() -> controller.rechercherFactures(demande), reponse -> {
+            if (demande != filtre) return; // les filtres ont changé entre-temps
+            message(messageToutes, reponse);
+            toutesModel.setRowCount(0);
+            int pages = 0;
+            if (reponse.succes()) {
+                for (FactureDTO f : reponse.data().items()) {
+                    toutesModel.addRow(new Object[]{f.getPatientId(), numero(f), f.getDateFacture().format(FORMAT_DATE),
+                            f.getPatient(), formaterMAD(f.getMontantTotal()), formaterMAD(f.getMontantPaye()),
+                            formaterMAD(f.getResteAPayer()), f.getStatut()});
+                }
+                pages = reponse.data().totalPages();
+            }
+            pagination.setText("page " + (pages == 0 ? 0 : demande.page() + 1) + " / " + pages);
+            pagePrecedente.setEnabled(demande.page() > 0);
+            pageSuivante.setEnabled(demande.page() + 1 < pages);
+        });
+    }
+
+    /** Ouvre l'onglet « Factures patient » sur le patient de la facture choisie. */
+    private void ouvrirPatientDeLaFacture() {
+        int row = toutesTable.getSelectedRow();
+        if (row == -1) {
+            JOptionPane.showMessageDialog(this, "Sélectionnez une facture.");
+            return;
+        }
+        long patientId = ((Number) toutesModel.getValueAt(toutesTable.convertRowIndexToModel(row), COL_ID)).longValue();
+        appels.lire(() -> controller.situationFinanciere(patientId), reponse -> {
+            if (!reponse.succes()) {
+                afficher(reponse);
+                return;
+            }
+            recherche.setText(reponse.data().getNom());
+            onglets.setSelectedIndex(0);
+            chargerPatients(patientId);
+        });
+    }
+
+    private static LocalDate dateOuNull(JTextField champ) {
+        String texte = champ.getText().trim();
+        return texte.isEmpty() ? null : LocalDate.parse(texte, FORMAT_DATE);
+    }
+
+    private void chargerPatients() {
+        chargerPatients(null);
+    }
+
+    /** @param aSelectionner patient à sélectionner après la recherche (null : aucun) */
+    private void chargerPatients(Long aSelectionner) {
+        String terme = recherche.getText().trim();
+        appels.lire(() -> controller.rechercherPatients(terme), patients -> {
             patientsModel.setRowCount(0);
             for (PatientSecretariatDTO p : patients) {
                 patientsModel.addRow(new Object[]{p.getId(), p.getNom(),
                         p.getPrenom() + (p.isArchive() ? " (archivé)" : ""), p.getTelephone()});
+                if (p.getId().equals(aSelectionner)) {
+                    int ligne = patientsTable.convertRowIndexToView(patientsModel.getRowCount() - 1);
+                    patientsTable.setRowSelectionInterval(ligne, ligne);
+                }
             }
-        } catch (RuntimeException ex) {
-            erreur(ex);
-        }
+        });
     }
 
     private void chargerSituation() {
@@ -275,9 +439,11 @@ public class CaisseView extends JFrame {
             afficherSituation(null);
             return;
         }
-        ResponseDTO<SituationFinanciereDTO> reponse = controller.situationFinanciere(patientId);
-        afficherSituation(reponse.succes() ? reponse.data() : null);
-        message(messagePatient, reponse);
+        appels.lire(() -> controller.situationFinanciere(patientId), reponse -> {
+            if (!patientId.equals(patientSelectionne())) return; // un autre patient a été choisi entre-temps
+            afficherSituation(reponse.succes() ? reponse.data() : null);
+            message(messagePatient, reponse);
+        });
     }
 
     private void afficherSituation(SituationFinanciereDTO s) {
@@ -309,7 +475,13 @@ public class CaisseView extends JFrame {
     private void chargerJour() {
         champDate.setText(jour.format(FORMAT_DATE));
         libelleJour.setText(jour.format(FORMAT_DATE) + (jour.equals(LocalDate.now()) ? "  (aujourd'hui)" : ""));
-        ResponseDTO<CaisseJourDTO> reponse = controller.caisseDuJour(jour);
+        LocalDate demande = jour;
+        appels.lire(() -> controller.caisseDuJour(demande), reponse -> {
+            if (demande.equals(jour)) afficherJour(reponse);
+        });
+    }
+
+    private void afficherJour(ResponseDTO<CaisseJourDTO> reponse) {
         paiementsModel.setRowCount(0);
         message(messageJour, reponse);
         if (!reponse.succes()) return;
@@ -354,23 +526,28 @@ public class CaisseView extends JFrame {
         PaiementDialog dialog = new PaiementDialog(this, facture);
         dialog.setVisible(true);
         if (!dialog.estValide()) return;
-        PaiementRequestDTO demande = dialog.getDemande();
-        ResponseDTO<FactureDTO> reponse = controller.encaisser(demande);
-        // US-13 : paiement identique déjà saisi aujourd'hui -> la secrétaire confirme ou annule
-        if (!reponse.succes() && reponse.message() != null
-                && reponse.message().startsWith(CaisseService.DOUBLON_POSSIBLE)) {
-            int choix = JOptionPane.showConfirmDialog(this,
-                    reponse.message() + "\nEnregistrer quand même ce paiement ?",
-                    "Doublon possible", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
-            if (choix != JOptionPane.YES_OPTION) return;
-            demande.setConfirmerDoublon(true);
-            reponse = controller.encaisser(demande);
-        }
-        if (afficher(reponse)) {
-            chargerSituation();
-            chargerJour();
-            proposerRecu(reponse.data() != null ? reponse.data() : facture);
-        }
+        enregistrerPaiement(dialog.getDemande(), facture);
+    }
+
+    private void enregistrerPaiement(PaiementRequestDTO demande, FactureDTO facture) {
+        appels.ecrire(() -> controller.encaisser(demande), reponse -> {
+            // US-13 : paiement identique déjà saisi aujourd'hui -> la secrétaire confirme ou annule
+            if (!reponse.succes() && reponse.message() != null
+                    && reponse.message().startsWith(CaisseService.DOUBLON_POSSIBLE)) {
+                int choix = JOptionPane.showConfirmDialog(this,
+                        reponse.message() + "\nEnregistrer quand même ce paiement ?",
+                        "Doublon possible", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+                if (choix != JOptionPane.YES_OPTION) return;
+                demande.setConfirmerDoublon(true);
+                enregistrerPaiement(demande, facture);
+                return;
+            }
+            if (afficher(reponse)) {
+                chargerSituation();
+                chargerJour();
+                proposerRecu(reponse.data() != null ? reponse.data() : facture);
+            }
+        });
     }
 
     /** US-13 : après un encaissement, propose d'afficher le reçu du paiement. */
@@ -378,12 +555,13 @@ public class CaisseView extends JFrame {
         int choix = JOptionPane.showConfirmDialog(this, "Afficher le reçu de ce paiement ?",
                 "Reçu", JOptionPane.YES_NO_OPTION);
         if (choix != JOptionPane.YES_OPTION) return;
-        RecuDocument recu = HistoriquePaiementsDialog.dernierRecu(controller, facture);
-        if (recu == null) {
-            JOptionPane.showMessageDialog(this, "Reçu introuvable.");
-            return;
-        }
-        recu.apercu(this);
+        appels.lire(() -> HistoriquePaiementsDialog.dernierRecu(controller, facture), recu -> {
+            if (recu == null) {
+                JOptionPane.showMessageDialog(this, "Reçu introuvable.");
+                return;
+            }
+            recu.apercu(this);
+        });
     }
 
     private void ouvrirHistorique() {
@@ -453,10 +631,6 @@ public class CaisseView extends JFrame {
         label.setForeground(reponse.succes() ? Charte.TEXTE_SECONDAIRE : Charte.ROUGE);
     }
 
-    private void erreur(RuntimeException ex) {
-        JOptionPane.showMessageDialog(this, ex.getMessage(), "Erreur", JOptionPane.ERROR_MESSAGE);
-    }
-
     private static String libelleMode(String mode) {
         try {
             return ModePaiement.valueOf(mode).getLibelle();
@@ -469,5 +643,26 @@ public class CaisseView extends JFrame {
         return new DefaultTableModel(colonnes, 0) {
             @Override public boolean isCellEditable(int row, int column) { return false; }
         };
+    }
+
+    /** Choix de la liste « Statut ». */
+    private enum FiltreStatut {
+        TOUS("Tous", null),
+        EN_ATTENTE("En attente", StatutFacture.EN_ATTENTE),
+        VALIDEE("Validée", StatutFacture.VALIDEE),
+        PAYEE("Payée", StatutFacture.PAYEE),
+        ANNULEE("Annulée", StatutFacture.ANNULEE);
+
+        private final String libelle;
+        private final StatutFacture statut;
+
+        FiltreStatut(String libelle, StatutFacture statut) {
+            this.libelle = libelle;
+            this.statut = statut;
+        }
+
+        @Override public String toString() {
+            return libelle;
+        }
     }
 }

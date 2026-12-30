@@ -1,6 +1,7 @@
 package ma.dental_ops;
 
 import junit.framework.TestCase;
+import ma.dental_ops.common.enums.StatutFacture;
 import ma.dental_ops.common.enums.StatutUtilisateur;
 import ma.dental_ops.common.security.AccesRefuseException;
 import ma.dental_ops.common.security.Session;
@@ -9,21 +10,25 @@ import ma.dental_ops.config.JdbcConnectionFactory;
 import ma.dental_ops.domain.Facture;
 import ma.dental_ops.domain.Utilisateur;
 import ma.dental_ops.dto.FactureDTO;
+import ma.dental_ops.dto.FiltreFacturesDTO;
 import ma.dental_ops.dto.PaiementRequestDTO;
 import ma.dental_ops.dto.PatientRequestDTO;
 import ma.dental_ops.dto.PatientSecretariatDTO;
 import ma.dental_ops.dto.RendezVousRequestDTO;
 import ma.dental_ops.dto.ResponseDTO;
 import ma.dental_ops.dto.SituationFinanciereDTO;
+import ma.dental_ops.service.api.AntecedentMedicalService;
 import ma.dental_ops.service.api.AuthService;
 import ma.dental_ops.service.api.CaisseService;
 import ma.dental_ops.service.api.ChargeService;
+import ma.dental_ops.service.api.ConsultationService;
 import ma.dental_ops.service.api.DashboardService;
 import ma.dental_ops.service.api.FacturationService;
 import ma.dental_ops.service.api.FileAttenteService;
 import ma.dental_ops.service.api.PatientService;
 import ma.dental_ops.service.api.RendezVousService;
 import ma.dental_ops.service.api.UtilisateurService;
+import ma.dental_ops.ui.controller.PatientController;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -31,6 +36,13 @@ import java.sql.ResultSet;
 import java.sql.Statement;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 /**
  * SCRUM-98 : campagne de tests BF / BNF de bout en bout (services réels + MySQL).
@@ -104,6 +116,21 @@ public class CampagneBfBnfIT extends TestCase {
         assertTrue(rendezVous.planifierRdv(new RendezVousRequestDTO(id, jour, LocalTime.of(10, 0))).succes());
     }
 
+    /** CA-18 / SCRUM-105 : deux secrétaires réservent le même créneau au même instant, une seule réussit. */
+    public void testCA18DeuxReservationsSimultaneesUneSeuleAcceptee() throws Exception {
+        long id = creerPatient();
+        LocalDate jour = jourLibre();
+        for (int essai = 0; essai < 20; essai++) {
+            LocalTime heure = LocalTime.of(8, 0).plusMinutes(30L * essai);
+            var reponses = enMemeTemps(
+                    () -> rendezVous.planifierRdv(new RendezVousRequestDTO(id, jour, heure)),
+                    () -> rendezVous.planifierRdv(new RendezVousRequestDTO(id, jour, heure)));
+            assertEquals("Une seule réservation acceptée à " + heure, 1,
+                    reponses.stream().filter(ResponseDTO::succes).count());
+        }
+        assertEquals(20, compter("SELECT COUNT(*) FROM rendez_vous WHERE date_rendez_vous='" + jour + "'"));
+    }
+
     // ----- US-14 / BF-31 / CA-31 : caisse et situation financière -----
 
     public void testBF31Facture850Paiement300Reste550PuisSolde() throws Exception {
@@ -122,6 +149,56 @@ public class CampagneBfBnfIT extends TestCase {
         assertMontant("0", situation.getResteAPayer());
         assertEquals("PAYEE", situation.getFactures().getFirst().getStatut());
         assertFalse("Facture déjà réglée", payer(factureId, "1").succes());
+    }
+
+    /** RG-10 : deux encaissements du solde au même instant, la facture n'est payée qu'une fois. */
+    public void testCA30DeuxPaiementsSimultanesUnSeulAccepte() throws Exception {
+        long factureId = factureValideeDe850(creerPatient());
+        var reponses = enMemeTemps(() -> payer(factureId, "850"), () -> payer(factureId, "850"));
+        assertEquals(1, reponses.stream().filter(ResponseDTO::succes).count());
+        assertEquals(1, compter("SELECT COUNT(*) FROM paiement WHERE facture_id=" + factureId));
+    }
+
+    /** SCRUM-124 : filtre par période et par statut, total cohérent avec la page. */
+    public void testBF36FacturesFiltreesEtPaginees() throws Exception {
+        long factureId = factureValideeDe850(creerPatient());
+        LocalDate jour = LocalDate.now();
+        var validees = caisse.rechercherFactures(
+                new FiltreFacturesDTO(jour, jour, StatutFacture.VALIDEE, 0, 1)).data();
+        assertEquals("Une facture par page", 1, validees.items().size());
+        assertEquals("La plus récente d'abord", factureId, validees.items().getFirst().getId().longValue());
+        assertMontant("850", validees.items().getFirst().getResteAPayer());
+        assertEquals(compter("SELECT COUNT(*) FROM facture WHERE statut='VALIDEE' AND date_facture=CURRENT_DATE"),
+                validees.totalItems());
+        assertEquals(0, caisse.rechercherFactures(
+                new FiltreFacturesDTO(null, LocalDate.of(2000, 1, 1), null, 0, 25)).data().totalItems());
+    }
+
+    // ----- BNF : performances (recherche < 2 s, tableau de bord < 3 s) -----
+
+    public void testBNFPerformancesRechercheEtTableauDeBord() throws Exception {
+        StringBuilder lignes = new StringBuilder("INSERT INTO patient (nom,prenom,telephone) VALUES ");
+        for (int i = 0; i < 1000; i++) {
+            lignes.append(i == 0 ? "" : ",").append("('").append(nom).append("','P").append(i).append("','06')");
+        }
+        inserer(lignes.toString());
+
+        long debut = System.nanoTime();
+        assertEquals(1000, patients.rechercherPatients(nom, 0, 25).totalItems());
+        long recherche = (System.nanoTime() - debut) / 1_000_000;
+
+        DashboardService tableau = context.getBean(DashboardService.class);
+        LocalDate jour = LocalDate.now();
+        debut = System.nanoTime();
+        tableau.getNombreRendezVousDuJour();
+        tableau.getNombreRendezVous(jour.withDayOfMonth(1), jour);
+        tableau.getNombrePatientsRecus(jour.withDayOfMonth(1), jour);
+        tableau.getNombreConsultations(jour.withDayOfMonth(1), jour);
+        long tableauDeBord = (System.nanoTime() - debut) / 1_000_000;
+
+        System.out.println("INFO_PERF recherche=" + recherche + " ms, tableau de bord=" + tableauDeBord + " ms");
+        assertTrue("Recherche en " + recherche + " ms", recherche < 2000);
+        assertTrue("Tableau de bord en " + tableauDeBord + " ms", tableauDeBord < 3000);
     }
 
     public void testPV07LeMedecinConsulteMaisNEncaissePas() throws Exception {
@@ -144,6 +221,22 @@ public class CampagneBfBnfIT extends TestCase {
     }
 
     // ----- BNF-01 : le service refuse lui-même une action non autorisée -----
+
+    public void testCA12LeMedecinVoitLeDossierComplet() throws Exception {
+        long patientId = creerPatient();
+        long rdv = inserer("INSERT INTO rendez_vous (patient_id,date_rendez_vous,heure_rendez_vous)"
+                + " VALUES (" + patientId + ",CURRENT_DATE,'09:00')");
+        inserer("INSERT INTO consultation (rendez_vous_id,date_consultation,observations)"
+                + " VALUES (" + rdv + ",CURRENT_DATE,'Carie sur la 26')");
+        PatientController controleur = new PatientController(patients, context.getBean(UtilisateurService.class),
+                context.getBean(AntecedentMedicalService.class), context.getBean(ConsultationService.class));
+        accesRefuse(() -> controleur.getDossierComplet(patientId)); // secrétaire
+
+        connecter(StatutUtilisateur.MEDECIN);
+        var dossier = controleur.getDossierComplet(patientId);
+        assertEquals("Carie sur la 26", dossier.consultations().getFirst().getObservations());
+        assertNotNull(dossier.medecinReferent());
+    }
 
     public void testBNF01CaisseEtFacturationSansSession() {
         Session.getInstance().deconnecter();
@@ -185,6 +278,16 @@ public class CampagneBfBnfIT extends TestCase {
     }
 
     // ----- outils -----
+
+    /** Lance deux actions exactement en même temps et renvoie leurs deux résultats. */
+    private static <T> List<T> enMemeTemps(Callable<T> premiere, Callable<T> seconde) throws Exception {
+        CyclicBarrier depart = new CyclicBarrier(2);
+        try (ExecutorService postes = Executors.newFixedThreadPool(2)) {
+            Future<T> a = postes.submit(() -> { depart.await(); return premiere.call(); });
+            Future<T> b = postes.submit(() -> { depart.await(); return seconde.call(); });
+            return List.of(a.get(30, TimeUnit.SECONDS), b.get(30, TimeUnit.SECONDS));
+        }
+    }
 
     private static void connecter(StatutUtilisateur role) {
         Session.getInstance().connecter(Utilisateur.builder()

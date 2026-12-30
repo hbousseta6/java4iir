@@ -13,6 +13,7 @@ import ma.dental_ops.dto.CaisseJourDTO;
 import ma.dental_ops.dto.PatientEnAttente;
 import ma.dental_ops.dto.ResponseDTO;
 import ma.dental_ops.dto.RendezVousDuJour;
+import ma.dental_ops.service.api.AntecedentMedicalService;
 import ma.dental_ops.service.api.CaisseService;
 import ma.dental_ops.service.api.ChargeService;
 import ma.dental_ops.service.api.ConsultationService;
@@ -1030,7 +1031,8 @@ public class MainView extends JFrame {
     private void ouvrirPatients(String recherche) {
         afficher("Patients", () -> {
             PatientListView vue = new PatientListView(
-                    new PatientController(context.getBean(PatientService.class), context.getBean(UtilisateurService.class)),
+                    new PatientController(context.getBean(PatientService.class), context.getBean(UtilisateurService.class),
+                            context.getBean(AntecedentMedicalService.class), context.getBean(ConsultationService.class)),
                     new CaisseController(context.getBean(CaisseService.class)));
             if (recherche != null && !recherche.isBlank()) {
                 vue.rechercher(recherche);
