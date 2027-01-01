@@ -36,17 +36,22 @@ public class FacturationServiceImpl implements FacturationService {
             if (!"VALIDEE".equals(source.statutConsultation())) {
                 throw new IllegalStateException("La consultation doit être VALIDEE avant facturation.");
             }
-            Facture existante = dao.parConsultation(cn, consultationId);
-            if (existante != null) return existante; // Réessai et double clic sans doublon ni nouveau numéro.
-            BigDecimal total = calculerTotal(source.lignes());
-            LocalDate date = LocalDate.now();
-            String numero = String.format(Locale.ROOT, "FAC-%04d-%05d",
-                    date.getYear(), dao.reserverSequence(cn, date.getYear()));
-            Facture facture = new Facture(null, numero, consultationId, source.patientId(),
-                    source.patientNom(), date, total, StatutFacture.EN_ATTENTE, null, null, source.lignes());
-            Long id = dao.inserer(cn, facture);
-            return dao.lire(cn, id, false);
+            return creerFacture(dao, cn, consultationId, source);
         });
+    }
+
+    /** Facture EN_ATTENTE de la consultation, dans la transaction de l'appelant (aussi utilisé à la clôture). */
+    static Facture creerFacture(FactureDAO dao, Connection cn, Long consultationId, SourceFacture source)
+            throws SQLException {
+        Facture existante = dao.parConsultation(cn, consultationId);
+        if (existante != null) return existante; // Réessai et double clic sans doublon ni nouveau numéro.
+        BigDecimal total = calculerTotal(source.lignes());
+        LocalDate date = LocalDate.now();
+        String numero = String.format(Locale.ROOT, "FAC-%04d-%05d",
+                date.getYear(), dao.reserverSequence(cn, date.getYear()));
+        Facture facture = new Facture(null, numero, consultationId, source.patientId(),
+                source.patientNom(), date, total, StatutFacture.EN_ATTENTE, null, null, source.lignes());
+        return dao.lire(cn, dao.inserer(cn, facture), false);
     }
 
     public static BigDecimal calculerTotal(List<LigneFacture> lignes) {

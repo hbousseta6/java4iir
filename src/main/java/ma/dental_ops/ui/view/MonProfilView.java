@@ -25,6 +25,7 @@ public class MonProfilView extends JFrame {
 
     private final JTextField nom = Charte.champ(new JTextField(18));
     private final JTextField prenom = Charte.champ(new JTextField(18));
+    private final JTextField email = Charte.champ(new JTextField(18));
     private final JTextField telephone = Charte.champ(new JTextField(18));
     private final JTextField login = Charte.champ(new JTextField(18));
     private final JTextField role = Charte.champ(new JTextField(18));
@@ -41,6 +42,11 @@ public class MonProfilView extends JFrame {
     /** @param apresSauvegarde reçoit le profil enregistré, pour mettre à jour le nom affiché ailleurs */
     public MonProfilView(Utilisateur utilisateur, UtilisateurController controller,
                          java.util.function.Consumer<Utilisateur> apresSauvegarde) {
+        this(utilisateur, controller, apresSauvegarde, null);
+    }
+
+    public MonProfilView(Utilisateur utilisateur, UtilisateurController controller,
+                         java.util.function.Consumer<Utilisateur> apresSauvegarde, Runnable changerMotDePasse) {
         super(Marque.titre("Mon profil"));
         this.utilisateur = utilisateur;
         this.controller = controller;
@@ -57,6 +63,12 @@ public class MonProfilView extends JFrame {
         page.add(PageApplication.aGauche(carteIdentite()));
         page.add(Box.createVerticalStrut(20));
         page.add(PageApplication.aGauche(carteFormulaire()));
+        if (changerMotDePasse != null) {
+            var motDePasse = Charte.boutonSecondaire("Modifier mon mot de passe", IconeCharte.Type.CLE);
+            motDePasse.addActionListener(e -> changerMotDePasse.run());
+            page.add(Box.createVerticalStrut(16));
+            page.add(PageApplication.aGauche(motDePasse));
+        }
         add(PageApplication.defilement(page), BorderLayout.CENTER);
 
         modifier.addActionListener(e -> {
@@ -68,7 +80,7 @@ public class MonProfilView extends JFrame {
             modeEdition(false);
         });
         enregistrer.addActionListener(e -> sauvegarder());
-        for (JTextField champ : new JTextField[]{nom, prenom, telephone}) {
+        for (JTextField champ : new JTextField[]{nom, prenom, telephone, email}) {
             champ.addActionListener(e -> sauvegarder());   // touche Entrée
         }
 
@@ -118,6 +130,7 @@ public class MonProfilView extends JFrame {
         ajouterChamp(champs, c, 0, 2, "Téléphone", telephone);
         ajouterChamp(champs, c, 1, 2, "Identifiant", login);
         ajouterChamp(champs, c, 0, 4, "Rôle", role);
+        ajouterChamp(champs, c, 1, 4, "E-mail *", email);
 
         login.setEditable(false);
         role.setEditable(false);
@@ -158,6 +171,7 @@ public class MonProfilView extends JFrame {
     private void afficher(Utilisateur u) {
         nom.setText(u.getNomUtilisateur());
         prenom.setText(u.getPrenomUtilisateur());
+        email.setText(u.getEmail());
         telephone.setText(u.getTelephone() == null ? "" : u.getTelephone());
         login.setText(u.getLogin());
         String libelleRole = u.getStatutUtilisateur() == null ? "" : switch (u.getStatutUtilisateur()) {
@@ -184,7 +198,7 @@ public class MonProfilView extends JFrame {
     }
 
     private void modeEdition(boolean edition) {
-        for (JTextField champ : new JTextField[]{nom, prenom, telephone}) {
+        for (JTextField champ : new JTextField[]{nom, prenom, telephone, email}) {
             champ.setEditable(edition);
             champ.setFocusable(edition);
             champ.setBackground(edition ? Charte.BLANC : Charte.FOND);
@@ -207,7 +221,7 @@ public class MonProfilView extends JFrame {
         }
         try {
             utilisateur = controller.enregistrerProfil(utilisateur.getIdUtilisateur(),
-                    nom.getText(), prenom.getText(), telephone.getText());
+                    nom.getText(), prenom.getText(), telephone.getText(), email.getText());
             apresSauvegarde.accept(utilisateur);
             afficher(utilisateur);
             modeEdition(false);

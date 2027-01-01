@@ -29,8 +29,17 @@ public class CertificatMedicalView extends JFrame {
 
     private DefaultTableModel model;
 
+    /** Consultations du patient quand l'écran est un onglet de sa page ; null : tous les patients. */
+    private final ConsultationsPatient consultationsPatient;
+
     public CertificatMedicalView(CertificatMedicalController controller) {
+        this(controller, null);
+    }
+
+    /** Onglet de la page du patient : seulement ses documents, et ses consultations dans une liste. */
+    CertificatMedicalView(CertificatMedicalController controller, ConsultationsPatient consultationsPatient) {
         this.controller = controller;
+        this.consultationsPatient = consultationsPatient;
 
         setTitle("Gestion des certificats médicaux");
         setMinimumSize(new Dimension(900, 600));
@@ -38,6 +47,21 @@ public class CertificatMedicalView extends JFrame {
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 
         initComponents();
+        if (consultationsPatient == null) {
+            chargerCertificats(); // un onglet se charge à chaque affichage
+        }
+    }
+
+    /** Relit les consultations du patient, puis la liste ; la saisie en cours est gardée. */
+    void actualiser() {
+        if (consultationsPatient != null) {
+            try {
+                consultationsPatient.recharger();
+            } catch (RuntimeException e) {
+                JOptionPane.showMessageDialog(this, "Erreur de chargement : " + e.getMessage());
+                return;
+            }
+        }
         chargerCertificats();
     }
 
@@ -46,12 +70,15 @@ public class CertificatMedicalView extends JFrame {
         Charte.fenetre(this);
         setLayout(new BorderLayout());
 
-        add(Charte.enTete(IconeCharte.Type.CRAYON, "Gestion des certificats médicaux",
-                "Certificats délivrés à l'issue des consultations"), BorderLayout.NORTH);
+        if (consultationsPatient == null) {
+            add(Charte.enTete(IconeCharte.Type.CRAYON, "Gestion des certificats médicaux",
+                    "Certificats délivrés à l'issue des consultations"), BorderLayout.NORTH);
+        }
 
         JPanel contenu = new JPanel(new BorderLayout(0, 16));
         contenu.setOpaque(false);
-        contenu.setBorder(BorderFactory.createEmptyBorder(0, 28, 24, 28));
+        contenu.setBorder(consultationsPatient == null ? BorderFactory.createEmptyBorder(0, 28, 24, 28)
+                : DossierPatientView.margeOnglet());
 
         // FORMULAIRE
         JPanel champs = new JPanel(new GridBagLayout());
@@ -72,7 +99,11 @@ public class CertificatMedicalView extends JFrame {
         txtObservations.setForeground(Charte.TEXTE);
         txtObservations.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
 
-        ajouterChamp(champs, gbc, 0, 0, "ID Consultation", txtConsultation);
+        if (consultationsPatient == null) {
+            ajouterChamp(champs, gbc, 0, 0, "ID Consultation", txtConsultation);
+        } else {
+            ajouterChamp(champs, gbc, 0, 0, "Consultation", consultationsPatient.liste());
+        }
         ajouterChamp(champs, gbc, 1, 0, "Date", txtDate);
         ajouterChamp(champs, gbc, 0, 1, "Motif", txtMotif);
         ajouterChamp(champs, gbc, 1, 1, "Durée de repos (jours)", txtDuree);
@@ -141,6 +172,9 @@ public class CertificatMedicalView extends JFrame {
 
         JTable table = new JTable(model);
         Charte.styliserTable(table, 40);
+        if (consultationsPatient != null) {
+            table.setPreferredScrollableViewportSize(new Dimension(450, 130));
+        }
 
         tableauPanel.add(Charte.defilement(table), BorderLayout.CENTER);
 
@@ -148,7 +182,7 @@ public class CertificatMedicalView extends JFrame {
         btnSupprimer.addActionListener(e -> supprimerCertificat(table));
 
         BoutonCharte btnActualiser = Charte.boutonSecondaire("Actualiser", null);
-        btnActualiser.addActionListener(e -> chargerCertificats());
+        btnActualiser.addActionListener(e -> actualiser());
 
         BoutonCharte btnImprimer = Charte.boutonSecondaire("Aperçu / Imprimer", IconeCharte.Type.DOCUMENT);
         btnImprimer.addActionListener(e -> imprimerCertificat(table));
@@ -165,14 +199,20 @@ public class CertificatMedicalView extends JFrame {
 
         tableauPanel.add(actionsTableau, BorderLayout.SOUTH);
 
-        contenu.add(formulaire, BorderLayout.NORTH);
-        contenu.add(tableauPanel, BorderLayout.CENTER);
-
-        add(contenu, BorderLayout.CENTER);
+        if (consultationsPatient == null) {
+            contenu.add(formulaire, BorderLayout.NORTH);
+            contenu.add(tableauPanel, BorderLayout.CENTER);
+            add(contenu, BorderLayout.CENTER);
+        } else {
+            // Page du patient : ses documents d'abord, puis le formulaire
+            contenu.add(tableauPanel, BorderLayout.CENTER);
+            contenu.add(formulaire, BorderLayout.SOUTH);
+            add(DossierPatientView.defilant(contenu), BorderLayout.CENTER);
+        }
     }
 
     private void ajouterChamp(JPanel panel, GridBagConstraints gbc,
-                              int x, int y, String label, JTextField champ) {
+                              int x, int y, String label, JComponent champ) {
 
         gbc.gridx = x * 2;
         gbc.gridy = y;
@@ -196,8 +236,8 @@ public class CertificatMedicalView extends JFrame {
     private void ajouterCertificat() {
 
         try {
-            Long consultationId =
-                    Long.parseLong(txtConsultation.getText().trim());
+            Long consultationId = consultationsPatient != null ? consultationsPatient.choisie()
+                    : Long.valueOf(txtConsultation.getText().trim());
 
             LocalDate date =
                     LocalDate.parse(txtDate.getText().trim());
@@ -238,6 +278,9 @@ public class CertificatMedicalView extends JFrame {
             model.setRowCount(0);
 
             for (CertificatMedical certificat : controller.afficherCertificats()) {
+                if (consultationsPatient != null && !consultationsPatient.contient(certificat.getConsultationId())) {
+                    continue;
+                }
 
                 model.addRow(new Object[]{
                         certificat.getId(),

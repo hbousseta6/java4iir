@@ -148,6 +148,10 @@ public class GestionComptesServiceImpl implements GestionComptesService {
             throw new ValidationException(erreurs);
         }
 
+        if ((existant.getStatutUtilisateur() == StatutUtilisateur.ADMINISTRATEUR)
+                != (r.role() == StatutUtilisateur.ADMINISTRATEUR)) {
+            throw ValidationException.surChamp(CHAMP_ROLE, "Un administrateur doit avoir un compte global distinct.");
+        }
         existant.setNomUtilisateur(r.nom().trim());
         existant.setPrenomUtilisateur(r.prenom().trim());
         existant.setEmail(email);

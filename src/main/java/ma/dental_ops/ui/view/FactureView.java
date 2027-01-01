@@ -6,6 +6,7 @@ import ma.dental_ops.common.security.Session;
 import ma.dental_ops.domain.Facture;
 import ma.dental_ops.domain.LigneFacture;
 import ma.dental_ops.dto.ConsultationFacturable;
+import ma.dental_ops.dto.cabinet.CabinetDto;
 import ma.dental_ops.ui.controller.FactureController;
 import ma.dental_ops.ui.view.charte.Marque;
 import ma.dental_ops.ui.view.component.RoundedButton;
@@ -23,12 +24,14 @@ import java.util.Objects;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /** Écran E-06 : facture issue des interventions, total en lecture seule. */
 public final class FactureView extends JFrame {
     private static final Color SOFT_TEAL = new Color(234, 246, 246);
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private final FactureController controller;
+    private final Supplier<CabinetDto> cabinet;
     private final JComboBox<ConsultationFacturable> consultations = new JComboBox<>();
     private final JComboBox<Facture> factures = new JComboBox<>();
     private final JLabel numero = texte("Aucune facture sélectionnée", Theme.FONT_TITLE.deriveFont(23f), Theme.TEAL_DARK);
@@ -57,8 +60,14 @@ public final class FactureView extends JFrame {
     private boolean remplissage;
 
     public FactureView(FactureController controller) {
+        this(controller, () -> null);
+    }
+
+    /** @param cabinet coordonnées imprimées en tête de la facture, relues à chaque impression */
+    public FactureView(FactureController controller, Supplier<CabinetDto> cabinet) {
         Session.getInstance().exiger(Droit.CONSULTER_FINANCES);
         this.controller = Objects.requireNonNull(controller);
+        this.cabinet = Objects.requireNonNull(cabinet);
         setTitle("DentalSoft — Facturation");
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setMinimumSize(new Dimension(1000, 740));
@@ -407,9 +416,8 @@ public final class FactureView extends JFrame {
     private void document(boolean impression) {
         if (courante == null) return;
         Long id = courante.id();
-        executer(() -> controller.consulter(id), facture -> {
-            afficher(facture);
-            FactureDocument document = new FactureDocument(facture);
+        executer(() -> new FactureDocument(controller.consulter(id), cabinet.get()), document -> {
+            afficher(document.facture());
             if (impression) imprimer(document);
             else previsualiser(document);
         });

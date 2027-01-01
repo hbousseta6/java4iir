@@ -38,12 +38,17 @@ L'application cherche `application.properties` dans cet ordre : chemin donné av
 docker compose up -d
 ```
 
-Cela lance uniquement MySQL 8.4 (le service `build` est derriere un profil et n'est pas demarre par
-cette commande) et execute automatiquement `src/main/resources/sql/schema.sql` puis `seed.sql`
-(uniquement au premier demarrage). La base est accessible sur `127.0.0.1:3307`, comme attendu par
-`src/main/resources/application.properties`.
+Sur un volume neuf, MySQL 8.4 initialise le schéma puis V12 et V13.
+Le seul compte initial est `admin` avec le mot de passe provisoire `Admin123!`.
+Changez-le dans **Mon profil**. Créez ensuite un cabinet, ouvrez **Voir les comptes**
+et ajoutez les membres de son équipe. Les administrateurs globaux se gèrent
+dans **Utilisateurs → Administrateurs**. Aucun patient ni indicateur de démonstration
+n’est ajouté à cette installation.
 
-Comptes de test crees par le seed :
+Les volumes existants ne sont pas migrés par le démarrage de Docker.
+Consultez les instructions V13 ci-dessous avant d’utiliser la nouvelle version.
+
+### Comptes réservés à la démonstration avec seed
 
 | Login        | Mot de passe     | Role           | Actif |
 |--------------|------------------|----------------|-------|
@@ -111,7 +116,7 @@ java -Ddentalsoft.config=C:\chemin\application.properties -jar DentalSoft.jar
 
 ## Versions des migrations
 
-Les migrations incrementales ont des versions uniques de V2 a V12.
+Les migrations incrementales ont des versions uniques de V2 a V13.
 Le cabinet utilise `V10__cabinet.sql` : les anciens scripts V5/V8 du cabinet
 correspondent au meme contenu et ne doivent pas etre rejoues s'ils ont deja ete appliques.
 Les complements Houda utilisent `V11__complements_houda.sql` (ancien V10).
@@ -119,8 +124,34 @@ Les complements Houda utilisent `V11__complements_houda.sql` (ancien V10).
 sans cette migration, plus personne ne peut gerer les comptes sur une base existante.
 
 Sur une base existante, executer uniquement les migrations manquantes, dans l'ordre
-numerique, apres sauvegarde. Une installation neuve utilise directement
-`src/main/resources/sql/schema.sql`, puis `seed.sql`.
+numerique, apres sauvegarde. Une installation neuve utilise les scripts montés dans Docker Compose.
+
+### V13 — Plusieurs cabinets
+
+Arrêtez les clients, sauvegardez la base et travaillez sur une copie. Vérifiez que
+les migrations jusqu’à V12 sont présentes. Sélectionnez explicitement la base cible
+dans MySQL et exécutez une seule fois `database/migrations/V13__multi_cabinets.sql`.
+Le script utilise des vues, fonctions et déclencheurs. Les modifications DDL de MySQL
+ne forment pas une transaction. En cas d’échec, repartez de la sauvegarde.
+Ne rejouez ni les anciens scripts ni le seed après V13. Adaptez ensuite
+`dataSource.url` dans le fichier local ignoré par Git.
+
+Les données existantes restent ensemble dans le premier cabinet. Si la fiche
+manquait, complétez **Cabinet existant à configurer**. La date de création reste
+inconnue pour les cabinets importés. Les graphiques de création utilisent uniquement
+les dates enregistrées. Un compte métier appartient à un seul cabinet, un compte
+administrateur est global. Les connexions JDBC métier vérifient le compte et le
+cabinet. Les fenêtres ouvertes vérifient la validité de la session toutes les 15 secondes.
+
+Les vues SQL filtrent les données selon la session établie par DentalSoft. Les
+tables physiques préfixées par `base_` restent accessibles à un opérateur MySQL
+privilégié. Ce mécanisme ne protège pas les données contre un accès direct au
+serveur avec les identifiants de la base. Ne distribuez pas de compte MySQL root.
+
+La commande `./scripts/tester-recette.ps1` cible exclusivement le schéma de test
+sur le port 3309 pour les scénarios métier et multi-cabinets. Les données de test
+restent dans ce schéma. Le volume de démonstration déjà existant conserve sa
+version et nécessite aussi les migrations manquantes avant lancement de la démo.
 
 ## Identite visuelle
 

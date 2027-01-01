@@ -2,7 +2,11 @@ package ma.dental_ops.ui.view;
 
 import ma.dental_ops.common.enums.StatutConsultation;
 import ma.dental_ops.domain.Consultation;
-import ma.dental_ops.service.api.ConsultationService;
+import ma.dental_ops.ui.controller.ConsultationController;
+import ma.dental_ops.ui.controller.InterventionController;
+import ma.dental_ops.ui.view.charte.Charte;
+import ma.dental_ops.ui.view.charte.IconeCharte;
+import java.util.Objects;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
@@ -12,9 +16,9 @@ import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
 
 public class ConsultationView extends JFrame {
-    private final ConsultationService service;
-    private final JTextField dossier = new JTextField(8);
-    private final JTextField rdv = new JTextField(8);
+    private final ConsultationController controller;
+    private final JTextField dossier = Charte.champ(new JTextField(8));
+    private final JTextField rdv = Charte.champ(new JTextField(8));
     private final JTextArea observation = new JTextArea(8, 40);
     private final JLabel selection = new JLabel("Sélectionnez une consultation.");
     private final DefaultTableModel model = new DefaultTableModel(
@@ -22,59 +26,103 @@ public class ConsultationView extends JFrame {
         @Override public boolean isCellEditable(int row, int column) { return false; }
     };
     private final JTable table = new JTable(model);
-    private final JButton charger = new JButton("Charger le dossier");
-    private final JButton creer = new JButton("Créer pour ce RDV");
-    private final JButton enregistrer = new JButton("Enregistrer l'observation");
-    private final JButton cloturer = new JButton("Clôturer (VALIDEE)");
-    private final JButton interventions = new JButton("Interventions (actes)…");
-    private final ma.dental_ops.ui.controller.InterventionController interventionController;
+    private final JButton charger = Charte.boutonSecondaire("Charger le dossier", IconeCharte.Type.RECHERCHE);
+    private final JButton creer = Charte.boutonPrincipal("Créer pour ce RDV", IconeCharte.Type.PLUS);
+    private final JButton enregistrer = Charte.boutonPrincipal("Enregistrer l'observation", null);
+    private final JButton cloturer = Charte.boutonSecondaire("Clôturer (VALIDEE)", null);
+    private final JButton interventions = Charte.boutonSecondaire("Interventions (actes)…", IconeCharte.Type.DENT);
+    private final InterventionController interventionController;
     private List<Consultation> consultations = List.of();
     private Consultation courante;
     private boolean busy;
 
-    public ConsultationView(ConsultationService service) {
-        this(service, null);
+    public ConsultationView(ConsultationController controller) {
+        this(controller, null);
     }
 
     /** US-09 : avec le contrôleur des interventions, le bouton « Interventions » est disponible. */
-    public ConsultationView(ConsultationService service,
-                            ma.dental_ops.ui.controller.InterventionController interventionController) {
+    public ConsultationView(ConsultationController controller,
+                            InterventionController interventionController) {
+        this(controller, interventionController, null);
+    }
+
+    /** Onglet de la page du patient : le dossier est imposé, sans en-tête ni numéro à saisir. */
+    public ConsultationView(ConsultationController controller,
+                            InterventionController interventionController, Long dossierFixe) {
         this.interventionController = interventionController;
         ma.dental_ops.common.security.Session.getInstance().exiger(
                 ma.dental_ops.common.enums.Droit.GERER_CONSULTATIONS);
-        this.service = service;
+        this.controller = Objects.requireNonNull(controller, "controller");
         setTitle("DentalSoft - Consultations médicales");
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-        JPanel recherche = new JPanel();
-        recherche.add(new JLabel("N° dossier"));
-        recherche.add(dossier);
-        recherche.add(charger);
-        recherche.add(new JLabel("N° RDV"));
-        recherche.add(rdv);
-        recherche.add(creer);
-        JPanel edition = new JPanel(new BorderLayout(8, 8));
-        edition.add(selection, BorderLayout.NORTH);
-        edition.add(new JScrollPane(observation), BorderLayout.CENTER);
-        JPanel actions = new JPanel();
-        actions.add(enregistrer);
-        actions.add(cloturer);
-        if (interventionController != null) {
-            actions.add(interventions);
+        JPanel recherche = Charte.carte(16);
+        recherche.setLayout(new GridBagLayout());
+        GridBagConstraints contraintes = new GridBagConstraints();
+        contraintes.insets = new Insets(4, 0, 4, 12);
+        contraintes.anchor = GridBagConstraints.WEST;
+        contraintes.gridy = 0;
+        if (dossierFixe == null) {
+            recherche.add(Charte.libelle("N° dossier"), contraintes);
+            contraintes.gridx = 1;
+            recherche.add(dossier, contraintes);
+            contraintes.gridx = 2;
+            contraintes.weightx = 1;
+            recherche.add(charger, contraintes);
+        } else {
+            dossier.setText(String.valueOf(dossierFixe));
         }
+        contraintes.gridy = 1;
+        contraintes.gridx = 0;
+        contraintes.weightx = 0;
+        recherche.add(Charte.libelle("N° RDV"), contraintes);
+        contraintes.gridx = 1;
+        recherche.add(rdv, contraintes);
+        contraintes.gridx = 2;
+        contraintes.weightx = 1;
+        recherche.add(creer, contraintes);
+
+        Charte.styliserTable(table, 36);
+        table.setPreferredScrollableViewportSize(new Dimension(850, 170));
+        observation.setFont(Charte.TEXTE_NORMAL);
+        observation.setForeground(Charte.TEXTE);
+        observation.setBackground(Charte.BLANC);
+        observation.setCaretColor(Charte.PETROLE);
+        observation.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
+        observation.setLineWrap(true);
+        observation.setWrapStyleWord(true);
+        selection.setFont(Charte.TEXTE_GRAS);
+        selection.setForeground(Charte.PETROLE);
+
+        JPanel edition = Charte.carte(16);
+        edition.setLayout(new BorderLayout(8, 10));
+        edition.add(selection, BorderLayout.NORTH);
+        JScrollPane zoneObservation = new JScrollPane(observation);
+        zoneObservation.setBorder(BorderFactory.createLineBorder(Charte.BORDURE));
+        edition.add(zoneObservation, BorderLayout.CENTER);
+        JPanel actions = ElementsVue.barreBoutons(enregistrer, cloturer);
+        if (interventionController != null) actions.add(interventions);
         edition.add(actions, BorderLayout.SOUTH);
-        JPanel contenu = new JPanel(new BorderLayout(10, 10));
-        contenu.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
-        contenu.add(recherche, BorderLayout.NORTH);
-        contenu.add(new JScrollPane(table), BorderLayout.CENTER);
-        contenu.add(edition, BorderLayout.SOUTH);
-        setContentPane(contenu);
-        setSize(850, 620);
-        setLocationRelativeTo(null);
+
+        JPanel contenu = ElementsVue.zoneTravail(Charte.enTete(IconeCharte.Type.DENT,
+                "Consultations médicales", "Dossier, observation et interventions du patient"));
+        JPanel corps = new JPanel(new BorderLayout(0, 14));
+        corps.setOpaque(false);
+        corps.add(recherche, BorderLayout.NORTH);
+        corps.add(ElementsVue.tableau(table), BorderLayout.CENTER);
+        corps.add(edition, BorderLayout.SOUTH);
+        if (dossierFixe == null) {
+            contenu.add(corps, BorderLayout.CENTER);
+            setContentPane(contenu);
+        } else {
+            corps.setBorder(DossierPatientView.margeOnglet());
+            setContentPane(corps);
+        }
+        Charte.tailleInitiale(this, 1080, 800);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.getSelectionModel().addListSelectionListener(e -> {
             if (!busy && !e.getValueIsAdjusting() && table.getSelectedRow() >= 0) {
                 Consultation choisie = consultations.get(table.getSelectedRow());
-                executer(() -> service.consulter(choisie.getDossierId(), choisie.getIdConsultation()),
+                executer(() -> controller.consulter(choisie.getDossierId(), choisie.getIdConsultation()),
                         this::afficher);
             }
         });
@@ -89,9 +137,10 @@ public class ConsultationView extends JFrame {
             try {
                 Long dossierId = identifiant(dossier);
                 Long rdvId = identifiant(rdv);
-                executer(() -> service.creer(dossierId, rdvId), c -> {
+                executer(() -> controller.creer(dossierId, rdvId), c -> {
                     consultations = List.of(c);
                     remplir();
+                    table.setRowSelectionInterval(0, 0);
                     afficher(c);
                 });
             } catch (RuntimeException ex) { erreur(ex); }
@@ -100,8 +149,8 @@ public class ConsultationView extends JFrame {
             Consultation c = courante;
             String texte = observation.getText();
             executer(() -> {
-                service.enregistrerObservation(c.getDossierId(), c.getIdConsultation(), texte);
-                return service.consulter(c.getDossierId(), c.getIdConsultation());
+                controller.enregistrerObservation(c.getDossierId(), c.getIdConsultation(), texte);
+                return controller.consulter(c.getDossierId(), c.getIdConsultation());
             }, this::afficher);
         });
         cloturer.addActionListener(e -> {
@@ -110,23 +159,27 @@ public class ConsultationView extends JFrame {
                     "Clôturer", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
             Consultation c = courante;
             executer(() -> {
-                service.cloturer(c.getDossierId(), c.getIdConsultation());
-                return service.consulter(c.getDossierId(), c.getIdConsultation());
+                controller.cloturer(c.getDossierId(), c.getIdConsultation());
+                return controller.consulter(c.getDossierId(), c.getIdConsultation());
             }, validee -> {
                 int row = table.getSelectedRow();
                 if (row >= 0) model.setValueAt(validee.getStatut(), row, 4);
                 afficher(validee);
+                JOptionPane.showMessageDialog(this,
+                        "Consultation clôturée. Le secrétariat est prévenu pour la facturation.",
+                        "Consultations", JOptionPane.INFORMATION_MESSAGE);
             });
         });
         activer();
     }
 
-    private void charger() {
+    /** Relit les consultations du dossier affiché. */
+    void charger() {
         try {
             Long id = identifiant(dossier);
             courante = null;
             observation.setText("");
-            executer(() -> service.lister(id), liste -> {
+            executer(() -> controller.lister(id), liste -> {
                 consultations = liste;
                 remplir();
                 selection.setText(liste.isEmpty() ? "Aucune consultation." : "Sélectionnez une consultation.");
@@ -134,11 +187,27 @@ public class ConsultationView extends JFrame {
         } catch (RuntimeException ex) { erreur(ex); }
     }
 
+    /** Affiche la consultation démarrée depuis la file d'attente, sans numéro à saisir. */
+    public void ouvrir(Consultation c) {
+        dossier.setText(String.valueOf(c.getDossierId()));
+        rdv.setText(String.valueOf(c.getRendezVousId()));
+        executer(() -> controller.lister(c.getDossierId()), liste -> {
+            consultations = liste;
+            remplir();
+            for (int i = 0; i < liste.size(); i++) {
+                if (liste.get(i).getIdConsultation().equals(c.getIdConsultation())) {
+                    table.setRowSelectionInterval(i, i);
+                    afficher(liste.get(i));
+                }
+            }
+        });
+    }
+
     private void remplir() {
         model.setRowCount(0);
         for (Consultation c : consultations) {
             model.addRow(new Object[]{c.getIdConsultation(), c.getDossierId(),
-                    c.getRendezVousId(), c.getDateConsultation(), c.getStatut()});
+                    c.getRendezVousId(), Charte.date(c.getDateConsultation()), c.getStatut()});
         }
     }
 
@@ -171,6 +240,8 @@ public class ConsultationView extends JFrame {
         charger.setEnabled(!busy);
         creer.setEnabled(!busy);
         table.setEnabled(!busy);
+        dossier.setEnabled(!busy);
+        rdv.setEnabled(!busy);
         boolean editable = !busy && courante != null && courante.getStatut() == StatutConsultation.EN_COURS;
         observation.setEditable(editable);
         enregistrer.setEnabled(editable);

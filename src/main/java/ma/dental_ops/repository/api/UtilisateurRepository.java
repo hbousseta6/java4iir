@@ -29,9 +29,18 @@ public interface UtilisateurRepository extends CrudRepository<Utilisateur, Long>
         return utilisateur != null ? utilisateur : findByEmail(valeur);
     }
 
+    /** Seul le service de connexion effectue une recherche inter-cabinets. */
+    default Utilisateur authentifierParIdentifiant(String identifiant) {
+        return findByLoginOrEmail(identifiant);
+    }
+
     Utilisateur save(Utilisateur utilisateur);
 
     void updateProfile(Long utilisateurId, String nom, String prenom, String telephone);
+
+    default void updateProfile(Long utilisateurId, String nom, String prenom, String telephone, String email) {
+        throw new UnsupportedOperationException("Modification de l’adresse e-mail non prise en charge");
+    }
 
     // ----- Gestion des comptes (US-18) -----
 
@@ -61,4 +70,4 @@ public interface UtilisateurRepository extends CrudRepository<Utilisateur, Long>
 
     /** Ajoute la fiche « secrétaire » du compte si elle n'existe pas encore. */
     void creerProfilSecretaire(Long utilisateurId, String telephone, Connection connection);
-}
+}

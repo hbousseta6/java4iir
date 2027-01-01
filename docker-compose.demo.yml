@@ -15,6 +15,7 @@ services:
       - ./src/main/resources/sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./src/main/resources/sql/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
       - ./database/demo/catalogue_e2e.sql:/docker-entrypoint-initdb.d/03-catalogue-e2e.sql:ro
+      - ./database/migrations/V13__multi_cabinets.sql:/docker-entrypoint-initdb.d/04-multi.sql:ro
     healthcheck:
       test: ["CMD-SHELL", 'MYSQL_PWD="$${MYSQL_ROOT_PASSWORD}" mysqladmin ping -h 127.0.0.1 -uroot --silent']
       interval: 5s

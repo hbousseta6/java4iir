@@ -36,11 +36,22 @@ public class SituationFinanciereView extends JDialog {
 
     public SituationFinanciereView(Window parent, String patient,
                                    Supplier<ResponseDTO<SituationFinanciereDTO>> chargement) {
+        this(parent, patient, chargement, false);
+    }
+
+    /** @param onglet true : affichée dans la page du patient, sans en-tête ni bouton « Fermer » */
+    SituationFinanciereView(Window parent, String patient,
+                            Supplier<ResponseDTO<SituationFinanciereDTO>> chargement, boolean onglet) {
         super(parent, "Situation financière - " + patient, ModalityType.APPLICATION_MODAL);
         this.chargement = chargement;
 
         JPanel zone = ElementsVue.zoneTravail(Charte.enTete(IconeCharte.Type.UTILISATEURS,
                 "Situation financière", patient + " · consultation en lecture seule"));
+
+        if (onglet) {
+            zone.removeAll();
+            zone.setBorder(DossierPatientView.margeOnglet());
+        }
 
         // --- Indicateurs : facturé (bleu pétrole), réglé (vert), reste (rouge), impayées (orange) ---
         JPanel totaux = new JPanel(new GridLayout(1, 4, 12, 0));
@@ -77,7 +88,9 @@ public class SituationFinanciereView extends JDialog {
         fermer.addActionListener(e -> dispose());
         JPanel boutons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         boutons.setOpaque(false);
-        boutons.add(fermer);
+        if (!onglet) {
+            boutons.add(fermer);
+        }
         boutons.add(actualiser);
         message.setFont(Charte.TEXTE_NORMAL);
         JPanel bas = new JPanel(new BorderLayout());
@@ -90,11 +103,13 @@ public class SituationFinanciereView extends JDialog {
         setSize(860, 520);
         setMinimumSize(new Dimension(720, 440));
         setLocationRelativeTo(parent);
-        charger();
+        if (!onglet) {
+            charger(); // un onglet se charge à chaque affichage
+        }
     }
 
     /** Recharge depuis la base : les totaux sont recalculés par le service (CA-31). */
-    private void charger() {
+    void charger() {
         new AppelService(this).lire(chargement::get, this::afficher);
     }
 

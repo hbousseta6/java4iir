@@ -34,8 +34,17 @@ public class OrdonnanceView extends JFrame {
 
     private final List<OrdonnanceMedicament> lignes = new ArrayList<>();
 
+    /** Consultations du patient quand l'écran est un onglet de sa page ; null : tous les patients. */
+    private final ConsultationsPatient consultationsPatient;
+
     public OrdonnanceView(OrdonnanceController controller) {
+        this(controller, null);
+    }
+
+    /** Onglet de la page du patient : seulement ses documents, et ses consultations dans une liste. */
+    OrdonnanceView(OrdonnanceController controller, ConsultationsPatient consultationsPatient) {
         this.controller = controller;
+        this.consultationsPatient = consultationsPatient;
 
         setTitle("Gestion des ordonnances");
         setMinimumSize(new Dimension(900, 650));
@@ -44,6 +53,21 @@ public class OrdonnanceView extends JFrame {
 
         initComponents();
         chargerMedicaments();
+        if (consultationsPatient == null) {
+            chargerOrdonnances(); // un onglet se charge à chaque affichage
+        }
+    }
+
+    /** Relit les consultations du patient, puis la liste ; la saisie en cours est gardée. */
+    void actualiser() {
+        if (consultationsPatient != null) {
+            try {
+                consultationsPatient.recharger();
+            } catch (RuntimeException e) {
+                JOptionPane.showMessageDialog(this, "Erreur de chargement : " + e.getMessage());
+                return;
+            }
+        }
         chargerOrdonnances();
     }
 
@@ -51,17 +75,26 @@ public class OrdonnanceView extends JFrame {
         Charte.fenetre(this);
         setLayout(new BorderLayout());
 
-        add(Charte.enTete(IconeCharte.Type.CRAYON, "Gestion des ordonnances",
-                "Prescriptions rattachées aux consultations"), BorderLayout.NORTH);
+        if (consultationsPatient == null) {
+            add(Charte.enTete(IconeCharte.Type.CRAYON, "Gestion des ordonnances",
+                    "Prescriptions rattachées aux consultations"), BorderLayout.NORTH);
+        }
 
         JPanel contenu = new JPanel(new BorderLayout(0, 16));
         contenu.setOpaque(false);
-        contenu.setBorder(BorderFactory.createEmptyBorder(0, 28, 24, 28));
+        contenu.setBorder(consultationsPatient == null ? BorderFactory.createEmptyBorder(0, 28, 24, 28)
+                : DossierPatientView.margeOnglet());
 
-        contenu.add(creerFormulaire(), BorderLayout.NORTH);
-        contenu.add(creerListeOrdonnances(), BorderLayout.CENTER);
-
-        add(contenu, BorderLayout.CENTER);
+        if (consultationsPatient == null) {
+            contenu.add(creerFormulaire(), BorderLayout.NORTH);
+            contenu.add(creerListeOrdonnances(), BorderLayout.CENTER);
+            add(contenu, BorderLayout.CENTER);
+        } else {
+            // Page du patient : ses documents d'abord, puis le formulaire
+            contenu.add(creerListeOrdonnances(), BorderLayout.CENTER);
+            contenu.add(creerFormulaire(), BorderLayout.SOUTH);
+            add(DossierPatientView.defilant(contenu), BorderLayout.CENTER);
+        }
     }
 
     private JPanel creerFormulaire() {
@@ -90,7 +123,11 @@ public class OrdonnanceView extends JFrame {
         JScrollPane zoneInstructions = Charte.defilement(txtInstructions);
         zoneInstructions.setBorder(Charte.bordureChamp());
 
-        ajouterChamp(formulaire, 0, 0, "ID Consultation", txtConsultation);
+        if (consultationsPatient == null) {
+            ajouterChamp(formulaire, 0, 0, "ID Consultation", txtConsultation);
+        } else {
+            ajouterChamp(formulaire, 0, 0, "Consultation", consultationsPatient.liste());
+        }
         ajouterChamp(formulaire, 1, 0, "Date", txtDate);
         ajouterChamp(formulaire, 0, 1, "Instructions", zoneInstructions);
         ajouterChamp(formulaire, 1, 1, "Médicament", cmbMedicament);
@@ -164,13 +201,16 @@ public class OrdonnanceView extends JFrame {
 
         JTable table = new JTable(ordonnancesModel);
         Charte.styliserTable(table, 40);
+        if (consultationsPatient != null) {
+            table.setPreferredScrollableViewportSize(new Dimension(450, 130));
+        }
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
         BoutonCharte btnSupprimer = Charte.boutonDanger("Supprimer ordonnance", IconeCharte.Type.CORBEILLE);
         btnSupprimer.addActionListener(e -> supprimerOrdonnance(table));
 
         BoutonCharte btnActualiser = Charte.boutonSecondaire("Actualiser", null);
-        btnActualiser.addActionListener(e -> chargerOrdonnances());
+        btnActualiser.addActionListener(e -> actualiser());
 
         BoutonCharte btnEmettre = Charte.boutonPrincipal("Émettre", null);
         btnEmettre.addActionListener(e -> emettreOrdonnance(table));
@@ -289,8 +329,8 @@ public class OrdonnanceView extends JFrame {
 
     private void enregistrerOrdonnance() {
         try {
-            Long consultationId =
-                    Long.parseLong(txtConsultation.getText().trim());
+            Long consultationId = consultationsPatient != null ? consultationsPatient.choisie()
+                    : Long.valueOf(txtConsultation.getText().trim());
 
             LocalDate date = LocalDate.parse(txtDate.getText().trim());
 
@@ -319,6 +359,9 @@ public class OrdonnanceView extends JFrame {
             ordonnancesModel.setRowCount(0);
 
             for (Ordonnance ordonnance : controller.afficherOrdonnances()) {
+                if (consultationsPatient != null && !consultationsPatient.contient(ordonnance.getConsultationId())) {
+                    continue;
+                }
                 ordonnancesModel.addRow(new Object[]{
                         ordonnance.getId(),
                         ordonnance.getConsultationId(),

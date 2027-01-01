@@ -112,6 +112,9 @@ public class CaisseView extends JFrame {
         onglets.addTab("Encaissement", ongletFactures());
         onglets.addTab("Encaissements du jour", ongletJour());
         onglets.addTab("Toutes les factures", ongletToutes());
+        if (Session.getInstance().peut(Droit.CONSULTER_FINANCES)) {
+            onglets.addTab("Trésorerie", new IndicateursFinanciersPanel());
+        }
         onglets.addChangeListener(e -> {
             // Chaque onglet relit la base : une facture validée ou payée est à jour partout
             int onglet = onglets.getSelectedIndex() - (facturation == null ? 0 : 1);

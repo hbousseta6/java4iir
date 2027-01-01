@@ -50,6 +50,11 @@ public class CompteFormDialog extends JDialog {
         super(parent, compte == null ? "Nouveau compte" : "Modifier le compte", ModalityType.APPLICATION_MODAL);
         this.controller = controller;
         this.compte = compte;
+        if (ma.dental_ops.common.security.Session.getInstance().cibleComptes() == 0) {
+            role.setModel(new javax.swing.DefaultComboBoxModel<>(new StatutUtilisateur[]{StatutUtilisateur.ADMINISTRATEUR}));
+        } else {
+            role.removeItem(StatutUtilisateur.ADMINISTRATEUR);
+        }
 
         role.setRenderer(new DefaultListCellRenderer() {
             @Override

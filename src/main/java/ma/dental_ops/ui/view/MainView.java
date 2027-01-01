@@ -7,22 +7,18 @@ import ma.dental_ops.common.security.Session;
 import ma.dental_ops.config.ApplicationContext;
 import ma.dental_ops.config.PreferencesUtilisateur;
 import ma.dental_ops.config.ThemeConfig;
+import ma.dental_ops.domain.Consultation;
 import ma.dental_ops.domain.Facture;
 import ma.dental_ops.domain.Utilisateur;
 import ma.dental_ops.dto.CaisseJourDTO;
+import ma.dental_ops.dto.DossierCompletDTO;
 import ma.dental_ops.dto.PatientEnAttente;
+import ma.dental_ops.dto.PatientSecretariatDTO;
 import ma.dental_ops.dto.ResponseDTO;
 import ma.dental_ops.dto.RendezVousDuJour;
-import ma.dental_ops.service.api.AntecedentMedicalService;
-import ma.dental_ops.service.api.CaisseService;
-import ma.dental_ops.service.api.ChargeService;
-import ma.dental_ops.service.api.ConsultationService;
-import ma.dental_ops.service.api.DashboardService;
+import ma.dental_ops.service.api.*;
+import ma.dental_ops.ui.controller.ConsultationController;
 import ma.dental_ops.ui.controller.FactureController;
-import ma.dental_ops.service.api.FileAttenteService;
-import ma.dental_ops.service.api.PatientService;
-import ma.dental_ops.service.api.RendezVousService;
-import ma.dental_ops.service.api.UtilisateurService;
 import ma.dental_ops.service.implementation.CaisseServiceImpl;
 import ma.dental_ops.ui.controller.ActeController;
 import ma.dental_ops.ui.controller.InterventionController;
@@ -34,6 +30,7 @@ import ma.dental_ops.ui.controller.CertificatMedicalController;
 import ma.dental_ops.ui.controller.ChargeController;
 import ma.dental_ops.ui.controller.DashboardController;
 import ma.dental_ops.ui.controller.GestionComptesController;
+import ma.dental_ops.ui.controller.NotificationController;
 import ma.dental_ops.ui.controller.OrdonnanceController;
 import ma.dental_ops.ui.controller.PatientController;
 import ma.dental_ops.ui.controller.RapportController;
@@ -143,7 +140,10 @@ public class MainView extends JFrame {
 
         // Horloge de la barre de titre du tableau de bord
         mettreAJourHorloge();
-        Timer horloge = new Timer(30_000, e -> mettreAJourHorloge());
+        Timer horloge = new Timer(15_000, e -> {
+            mettreAJourHorloge();
+            verifierSession();
+        });
         horloge.start();
 
         // Les chiffres se mettent à jour quand on revient sur la fenêtre
@@ -182,22 +182,7 @@ public class MainView extends JFrame {
         }
 
         Section medical = new Section("Médical");
-        if (session.peut(Droit.GERER_CONSULTATIONS)) {
-            medical.ajouter("Consultations", IconeCharte.Type.DENT,
-                    () -> afficher("Consultations", () -> new ConsultationView(context.getBean(ConsultationService.class),
-                            context.getBean(InterventionController.class))));
-        }
-        if (session.peut(Droit.GERER_DOSSIER_MEDICAL)) {
-            medical.ajouter("Antécédents médicaux", IconeCharte.Type.PRESSE_PAPIERS,
-                    () -> afficher("Antécédents médicaux", () -> new AntecedentView(context.getBean(AntecedentController.class))));
-        }
-        if (session.peut(Droit.GERER_DOCUMENTS_MEDICAUX)) {
-            medical.ajouter("Ordonnances", IconeCharte.Type.DOCUMENT,
-                    () -> afficher("Ordonnances", () -> new OrdonnanceView(context.getBean(OrdonnanceController.class))));
-            medical.ajouter("Certificats médicaux", IconeCharte.Type.DOCUMENT,
-                    () -> afficher("Certificats médicaux",
-                            () -> new CertificatMedicalView(context.getBean(CertificatMedicalController.class))));
-        }
+        // Antécédents, consultations, ordonnances et certificats : dans la page du patient (ouvrirDossierPatient)
         if (session.peut(Droit.GERER_REFERENTIELS)) {
             medical.ajouter("Référentiel des actes", IconeCharte.Type.LIVRE,
                     () -> afficher("Référentiel des actes", () -> new ActeView(context.getBean(ActeController.class))));
@@ -217,26 +202,34 @@ public class MainView extends JFrame {
                     () -> afficher("Rapports financiers", () -> new RapportView(context.getBean(RapportController.class))));
         }
 
-        Section cabinet = new Section("Cabinet");
+        Section cabinet = new Section(session.peut(Droit.GERER_UTILISATEURS) ? "Administration" : "Cabinet");
         if (session.peut(Droit.CONSULTER_TABLEAU_BORD)) {
             cabinet.ajouter("Statistiques d'activité", IconeCharte.Type.TENDANCE, this::ouvrirStatistiques);
         }
-        if (peutOuvrirProfil()) {
+        if (peutOuvrirProfil() && !session.peut(Droit.GERER_UTILISATEURS)) {
             cabinet.ajouter(LIBELLE_PROFIL, IconeCharte.Type.UTILISATEUR, this::ouvrirProfil);
         }
         if (session.peut(Droit.GERER_UTILISATEURS)) {
-            cabinet.ajouter("Comptes et paramètres", IconeCharte.Type.COMPTES, this::ouvrirComptes);
+            cabinet.ajouter("Cabinets", IconeCharte.Type.BATIMENT,
+                    () -> afficher("Cabinets", () -> administration().cabinets(this::ouvrirUtilisateurs)));
+            cabinet.ajouter("Utilisateurs", IconeCharte.Type.COMPTES, this::ouvrirComptes);
+            cabinet.ajouter("Journal d’activité", IconeCharte.Type.HORLOGE,
+                    () -> afficher("Journal d’activité", () -> administration().journal()));
         }
 
+        Section espace = new Section("Mon espace");
+        if (session.peut(Droit.GERER_UTILISATEURS) && peutOuvrirProfil()) {
+            espace.ajouter(LIBELLE_PROFIL, IconeCharte.Type.UTILISATEUR, this::ouvrirProfil);
+        }
         Section application = new Section("Application");
         if (utilisateurConnecte != null) {
-            application.ajouter(LIBELLE_PARAMETRES, IconeCharte.Type.CURSEURS, () -> ouvrirParametres(null));
+            (session.peut(Droit.GERER_UTILISATEURS) ? espace : application).ajouter(LIBELLE_PARAMETRES, IconeCharte.Type.CURSEURS, () -> ouvrirParametres(null));
         }
-        application.ajouter("Contact", IconeCharte.Type.ENVELOPPE, () -> afficher("Contact",
+        if (!session.peut(Droit.GERER_UTILISATEURS)) application.ajouter("Contact", IconeCharte.Type.ENVELOPPE, () -> afficher("Contact",
                 () -> new ContactView(context.getBean(GestionComptesController.class).getParametresCabinet())));
         application.ajouter("À propos", IconeCharte.Type.INFO, () -> afficher("À propos", AProposView::new));
 
-        for (Section s : List.of(accueil, medical, finances, cabinet, application)) {
+        for (Section s : List.of(accueil, medical, finances, cabinet, espace, application)) {
             if (!s.elements.isEmpty()) {
                 sections.add(s);
             }
@@ -249,7 +242,8 @@ public class MainView extends JFrame {
         racine.add(barreSuperieure(), BorderLayout.NORTH);
         racine.add(menuLateral(), BorderLayout.WEST);
 
-        JScrollPane accueil = Charte.defilement(tableauDeBord());
+        if (session.peut(Droit.GERER_UTILISATEURS)) accueilAdmin = administration();
+        JScrollPane accueil = Charte.defilement(accueilAdmin == null ? tableauDeBord() : accueilAdmin);
         accueil.getViewport().setBackground(Charte.FOND);
         zoneEcran.setBackground(Charte.FOND);
         zoneCentrale.add(accueil, CARTE_ACCUEIL);
@@ -297,11 +291,14 @@ public class MainView extends JFrame {
         JPanel droite = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 6));
         droite.setOpaque(false);
         if (session.peut(Droit.GERER_UTILISATEURS)) {
-            droite.add(boutonIcone(IconeCharte.Type.COMPTES, "Comptes et paramètres du cabinet", this::ouvrirComptes));
+            droite.add(boutonIcone(IconeCharte.Type.COMPTES, "Utilisateurs", this::ouvrirComptes));
             JSeparator sep = new JSeparator(SwingConstants.VERTICAL);
             sep.setPreferredSize(new Dimension(1, 32));
             sep.setForeground(Charte.BORDURE);
             droite.add(sep);
+        }
+        if (utilisateur() != null && utilisateur().getStatutUtilisateur() == StatutUtilisateur.SECRETAIRE) {
+            droite.add(new ClocheNotifications(context.getBean(NotificationController.class), this::ouvrirFacturation));
         }
         droite.add(blocUtilisateur());
         barre.add(droite, BorderLayout.EAST);
@@ -451,6 +448,10 @@ public class MainView extends JFrame {
         page.add(indicateurs, c);
 
         c.gridy = 2;
+        if (session.peut(Droit.CONSULTER_FINANCES)) {
+            page.add(new IndicateursFinanciersPanel(), c);
+            c.gridy++;
+        }
         c.weighty = 1;
         c.fill = GridBagConstraints.BOTH;
         page.add(blocBas(), c);
@@ -619,7 +620,17 @@ public class MainView extends JFrame {
     // Chargement des données (en arrière-plan, BNF-04)
     // =====================================================================
 
+    private AdministrationView accueilAdmin;
+
+    private AdministrationView administration() {
+        return new AdministrationView(context.getBean(ma.dental_ops.ui.controller.AdministrationController.class));
+    }
+
     private void chargerTableauDeBord() {
+        if (accueilAdmin != null) {
+            accueilAdmin.actualiser();
+            return;
+        }
         if (chargement != null && !chargement.isDone()) {
             return;
         }
@@ -961,6 +972,32 @@ public class MainView extends JFrame {
     // Ouverture des écrans
     // =====================================================================
 
+    private boolean verification;
+    private void verifierSession() {
+        if (verification || onLogout == null || !isShowing()) return;
+        verification = true;
+        new SwingWorker<Boolean, Void>() {
+            @Override protected Boolean doInBackground() {
+                try (var c = context.getBean(ma.dental_ops.config.JdbcConnectionFactory.class).createConnection()) {
+                    return c != null;
+                } catch (java.sql.SQLInvalidAuthorizationSpecException expiree) {
+                    return false;
+                } catch (java.sql.SQLException indisponible) {
+                    return true; // Une panne transitoire ne révoque pas le compte.
+                }
+            }
+            @Override protected void done() {
+                verification = false;
+                if (!isShowing()) return;
+                try {
+                    if (get()) return;
+                } catch (Exception e) { return; }
+                dispose();
+                onLogout.run();
+            }
+        }.execute();
+    }
+
     private void seDeconnecter() {
         if (preferences().confirmerDeconnexion() && !confirmerDeconnexion()) {
             return;
@@ -1029,15 +1066,77 @@ public class MainView extends JFrame {
 
     private void ouvrirPatients(String recherche) {
         afficher("Patients", () -> {
-            PatientListView vue = new PatientListView(
-                    new PatientController(context.getBean(PatientService.class), context.getBean(UtilisateurService.class),
-                            context.getBean(AntecedentMedicalService.class), context.getBean(ConsultationService.class)),
-                    new CaisseController(context.getBean(CaisseService.class)));
+            PatientListView[] liste = new PatientListView[1];
+            PatientListView vue = new PatientListView(patientController(),
+                    p -> ouvrirDossierPatient(p.getId(), null, liste[0].getRecherche()));
+            liste[0] = vue;
             if (recherche != null && !recherche.isBlank()) {
                 vue.rechercher(recherche);
             }
             return vue;
         });
+    }
+
+    private PatientController patientController() {
+        return new PatientController(context.getBean(PatientService.class), context.getBean(UtilisateurService.class),
+                context.getBean(AntecedentMedicalService.class), context.getBean(ConsultationService.class));
+    }
+
+    /**
+     * Page d'un patient : tout ce qui le concerne, en onglets, selon les droits du rôle.
+     *
+     * @param aOuvrir   consultation affichée tout de suite (file d'attente), ou null
+     * @param recherche texte de la liste des patients, retrouvé avec « Retour aux patients »
+     */
+    private void ouvrirDossierPatient(Long patientId, Consultation aOuvrir, String recherche) {
+        PatientController patients = patientController();
+        boolean medical = session.peut(Droit.GERER_DOSSIER_MEDICAL);
+        new AppelService(this).lire(
+                () -> new DossierOuvert(patients.getPatient(patientId),
+                        medical ? patients.getDossierComplet(patientId) : null),
+                d -> afficher("Patients", () -> creerDossierPatient(patients, d, aOuvrir, recherche)));
+    }
+
+    private DossierPatientView creerDossierPatient(PatientController patients, DossierOuvert ouvert,
+                                                   Consultation aOuvrir, String recherche) {
+        PatientSecretariatDTO patient = ouvert.patient();
+        DossierPatientView vue = new DossierPatientView(patients, patient, ouvert.dossier(),
+                () -> ouvrirPatients(recherche), () -> ouvrirDossierPatient(patient.getId(), null, recherche));
+        if (ouvert.dossier() != null) {
+            Long dossierId = ouvert.dossier().dossier().getDossierId();
+            ConsultationController consultations = context.getBean(ConsultationController.class);
+            vue.ajouterOnglet("Antécédents",
+                    () -> new AntecedentView(context.getBean(AntecedentController.class), patient), null);
+            if (session.peut(Droit.GERER_CONSULTATIONS)) {
+                vue.ajouterOnglet(DossierPatientView.CONSULTATIONS, () -> {
+                    ConsultationView v = new ConsultationView(consultations,
+                            context.getBean(InterventionController.class), dossierId);
+                    if (aOuvrir != null) {
+                        v.ouvrir(aOuvrir);
+                    } else {
+                        v.charger();
+                    }
+                    return v;
+                }, null);
+            }
+            if (session.peut(Droit.GERER_DOCUMENTS_MEDICAUX)) {
+                vue.ajouterOnglet("Ordonnances", () -> new OrdonnanceView(context.getBean(OrdonnanceController.class),
+                        new ConsultationsPatient(() -> consultations.lister(dossierId))), OrdonnanceView::actualiser);
+                vue.ajouterOnglet("Certificats", () -> new CertificatMedicalView(
+                        context.getBean(CertificatMedicalController.class),
+                        new ConsultationsPatient(() -> consultations.lister(dossierId))), CertificatMedicalView::actualiser);
+            }
+        }
+        if (session.peut(Droit.CONSULTER_FINANCES)) {
+            CaisseController caisse = new CaisseController(context.getBean(CaisseService.class));
+            vue.ajouterOnglet("Situation financière", () -> new SituationFinanciereView(vue,
+                    patient.getPrenom() + " " + patient.getNom(),
+                    () -> caisse.situationFinanciere(patient.getId()), true), SituationFinanciereView::charger);
+        }
+        if (aOuvrir != null) {
+            vue.selectionner(DossierPatientView.CONSULTATIONS);
+        }
+        return vue;
     }
 
     private void ouvrirRendezVous() {
@@ -1057,7 +1156,8 @@ public class MainView extends JFrame {
     }
 
     private FactureView creerFacturation() {
-        return ThemeConfig.avecThemeClair(() -> new FactureView(context.getBean(FactureController.class)));
+        return ThemeConfig.avecThemeClair(() -> new FactureView(context.getBean(FactureController.class),
+                () -> context.getBean(GestionComptesController.class).getParametresCabinet()));
     }
 
     private void ouvrirFileAttente() {
@@ -1065,7 +1165,30 @@ public class MainView extends JFrame {
     }
 
     private FileAttenteView creerFileAttente() {
-        return new FileAttenteView(context.getBean(FileAttenteService.class));
+        return new FileAttenteView(context.getBean(FileAttenteService.class),
+                session.peut(Droit.GERER_CONSULTATIONS) ? this::demarrerConsultation : null);
+    }
+
+    /** File d'attente : appelle le patient, crée sa consultation et l'affiche dans sa page. */
+    private void demarrerConsultation(PatientEnAttente patient) {
+        new SwingWorker<Consultation, Void>() {
+            @Override
+            protected Consultation doInBackground() {
+                return context.getBean(ConsultationController.class).demarrer(patient.rendezVousId());
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    ouvrirDossierPatient(patient.patientId(), get(), null);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } catch (java.util.concurrent.ExecutionException e) {
+                    JOptionPane.showMessageDialog(MainView.this, e.getCause().getMessage(),
+                            "Consultations", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
     }
 
     /** Statistiques sur une période (US-16) : l'ancien tableau de bord, sans sa barre latérale. */
@@ -1076,7 +1199,19 @@ public class MainView extends JFrame {
 
     private void ouvrirProfil() {
         afficher(LIBELLE_PROFIL, () -> new MonProfilView(utilisateurConnecte,
-                context.getBean(UtilisateurController.class), this::profilModifie));
+                context.getBean(UtilisateurController.class), this::profilModifie,
+                session.peut(Droit.GERER_UTILISATEURS) ? this::modifierMotDePasse : null));
+    }
+
+    private void modifierMotDePasse() {
+        var dialogue = new ma.dental_ops.ui.view.comptes.MotDePasseDialog(this,
+                context.getBean(GestionComptesController.class),
+                ma.dental_ops.dto.utilisateur.UtilisateurDto.depuis(utilisateurConnecte));
+        if (dialogue.afficher() && onLogout != null) {
+            JOptionPane.showMessageDialog(this,"Mot de passe modifié. Reconnectez-vous.");
+            dispose();
+            onLogout.run();
+        }
     }
 
     /** Le nouveau nom apparaît tout de suite dans la barre du haut et sur le tableau de bord. */
@@ -1091,7 +1226,12 @@ public class MainView extends JFrame {
     }
 
     private void ouvrirComptes() {
-        afficher("Comptes et paramètres", () -> new ComptesView(context.getBean(GestionComptesController.class)));
+        afficher("Utilisateurs", () -> administration().selection(this::ouvrirUtilisateurs));
+    }
+
+    private void ouvrirUtilisateurs(long cabinetId) {
+        session.choisirCabinet(cabinetId);
+        afficher("Utilisateurs", () -> new ComptesView(context.getBean(GestionComptesController.class), this::ouvrirComptes));
     }
 
     // ----- préférences de l'utilisateur (écran « Paramètres ») -----
@@ -1246,6 +1386,10 @@ public class MainView extends JFrame {
         return p;
     }
 
+    /** @param dossier null si le rôle n'a pas accès au dossier médical */
+    private record DossierOuvert(PatientSecretariatDTO patient, DossierCompletDTO dossier) {
+    }
+
     private record Element(String libelle, IconeCharte.Type icone, Runnable action) {
     }
 
@@ -1343,7 +1487,7 @@ public class MainView extends JFrame {
     }
 
     /** Carte d'indicateur de la maquette : pastille d'icône, libellé, valeur, évolution. */
-    private static final class Indicateur extends CartePanel {
+    static final class Indicateur extends CartePanel {
         private final JLabel valeur = new JLabel("…");
         private final JLabel evolution = new JLabel();
         private final JLabel note = new JLabel(" ");
@@ -1416,7 +1560,7 @@ public class MainView extends JFrame {
     }
 
     /** Contenu qui suit la largeur de la fenêtre (défilement vertical seulement si besoin). */
-    private static final class PageLargeurFenetre extends JPanel implements Scrollable {
+    static class PageLargeurFenetre extends JPanel implements Scrollable {
         PageLargeurFenetre(LayoutManager layout) {
             super(layout);
         }

@@ -43,7 +43,7 @@ public class AuthServiceImpl implements AuthService {
         }
 
         // L'identifiant peut être le login ou l'adresse e-mail.
-        Utilisateur utilisateur = utilisateurRepository.findByLoginOrEmail(login);
+        Utilisateur utilisateur = utilisateurRepository.authentifierParIdentifiant(login);
 
         // Message generique dans tous les cas (identifiant inconnu, mot de
         // passe errone ou compte inactif) pour ne jamais reveler quel champ

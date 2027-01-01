@@ -15,6 +15,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 public class FileAttenteView extends JPanel {
     private static final DateTimeFormatter HEURE = DateTimeFormatter.ofPattern("HH:mm:ss");
@@ -29,13 +30,29 @@ public class FileAttenteView extends JPanel {
     private final JButton enCours = Charte.boutonSecondaire("Passer en cours", IconeCharte.Type.FLECHE_DROITE);
     private final JButton refresh = Charte.boutonSecondaire("Actualiser", IconeCharte.Type.HORLOGE);
 
+    /** Patients affichés dans la file d'attente. */
+    private List<PatientEnAttente> file = List.of();
+
     public FileAttenteView(FileAttenteService service) {
+        this(service, null);
+    }
+
+    /** @param demarrer reçoit le patient choisi dans la file (médecin) ; null : bouton masqué */
+    public FileAttenteView(FileAttenteService service, Consumer<PatientEnAttente> demarrer) {
         super(new BorderLayout());
         this.controller = new FileAttenteController(service);
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT));
         controls.add(arrive);
         controls.add(absent);
         controls.add(enCours);
+        if (demarrer != null) {
+            JButton consultation = Charte.boutonPrincipal("Démarrer la consultation", IconeCharte.Type.DENT);
+            consultation.addActionListener(e -> {
+                Long id = idSelectionne(queueTable, 1);
+                file.stream().filter(p -> id != null && p.rendezVousId() == id).findFirst().ifPresent(demarrer);
+            });
+            controls.add(consultation);
+        }
         controls.add(refresh);
         arrive.addActionListener(e -> agir(rdvTable, 0, controller::enregistrerArrivee));
         absent.addActionListener(e -> agir(rdvTable, 0, controller::marquerAbsent));
@@ -66,14 +83,19 @@ public class FileAttenteView extends JPanel {
     }
 
     private void agir(JTable table, int colonneId, BiConsumer<Long, LocalDate> operation) {
+        Long id = idSelectionne(table, colonneId);
+        if (id == null) return;
+        LocalDate jour = LocalDate.now();
+        actualiser(() -> operation.accept(id, jour));
+    }
+
+    private Long idSelectionne(JTable table, int colonneId) {
         int row = table.getSelectedRow();
         if (row < 0) {
             JOptionPane.showMessageDialog(this, "Sélectionnez un rendez-vous dans la liste correspondante.");
-            return;
+            return null;
         }
-        long id = ((Number) table.getModel().getValueAt(table.convertRowIndexToModel(row), colonneId)).longValue();
-        LocalDate jour = LocalDate.now();
-        actualiser(() -> operation.accept(id, jour));
+        return ((Number) table.getModel().getValueAt(table.convertRowIndexToModel(row), colonneId)).longValue();
     }
 
     private void actualiser(Runnable action) {
@@ -106,6 +128,7 @@ public class FileAttenteView extends JPanel {
             rdvModel.addRow(new Object[]{rdv.rendezVousId(), rdv.prenom() + " " + rdv.nom(), rdv.heure(), rdv.statut()});
         }
         queueModel.setRowCount(0);
+        file = listes.file();
         int position = 1;
         for (PatientEnAttente patient : listes.file()) {
             queueModel.addRow(new Object[]{position++, patient.rendezVousId(), patient.prenom() + " " + patient.nom(),

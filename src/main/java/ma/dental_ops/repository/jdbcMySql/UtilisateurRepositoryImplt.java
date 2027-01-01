@@ -52,7 +52,7 @@ public class UtilisateurRepositoryImplt implements UtilisateurRepository {
         }
         return rechercher(
                 "SELECT " + SELECT_COLUMNS +
-                        " FROM utilisateur WHERE id_utilisateur = ?",
+                        " FROM base_utilisateur WHERE id_utilisateur = ? AND (id_utilisateur = @acteur OR cabinet_id = @comptes OR (@comptes=0 AND cabinet_id IS NULL))",
                 idUtilisateur
         );
     }
@@ -64,7 +64,7 @@ public class UtilisateurRepositoryImplt implements UtilisateurRepository {
         }
         return rechercher(
                 "SELECT " + SELECT_COLUMNS +
-                        " FROM utilisateur WHERE login = ?",
+                        " FROM base_utilisateur WHERE login = ? AND (@administration=1 OR cabinet_id=@cabinet)",
                 login
         );
     }
@@ -76,9 +76,33 @@ public class UtilisateurRepositoryImplt implements UtilisateurRepository {
         }
         return rechercher(
                 "SELECT " + SELECT_COLUMNS +
-                        " FROM utilisateur WHERE email = ?",
+                        " FROM base_utilisateur WHERE email = ? AND (@administration=1 OR cabinet_id=@cabinet)",
                 email
         );
+    }
+
+    @Override
+    public Utilisateur authentifierParIdentifiant(String identifiant) {
+        if (identifiant == null || identifiant.isBlank()) return null;
+        String sql = """
+                SELECT u.*, COALESCE(c.revision,0) AS revision_cabinet
+                FROM base_utilisateur u LEFT JOIN cabinet c ON c.id_cabinet=u.cabinet_id
+                WHERE (u.login=? OR u.email=?) AND (u.statut_utilisateur='ADMINISTRATEUR' OR c.actif=1)
+                ORDER BY (u.login=?) DESC LIMIT 1
+                """;
+        try (var c = connectionFactory.createConnection(); var p = c.prepareStatement(sql)) {
+            for (int i=1; i<=3; i++) p.setString(i, identifiant.trim());
+            try (var rs = p.executeQuery()) {
+                if (!rs.next()) return null;
+                var u = mapRow(rs);
+                u.setCabinetId(rs.getObject("cabinet_id",Long.class));
+                u.setRevisionCompte(rs.getLong("revision"));
+                u.setRevisionCabinet(rs.getLong("revision_cabinet"));
+                return u;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Lecture impossible. Vérifiez la migration V13.", e);
+        }
     }
 
     private Utilisateur rechercher(String sql, Object valeur) {
@@ -151,10 +175,15 @@ public class UtilisateurRepositoryImplt implements UtilisateurRepository {
             String prenom,
             String telephone) {
 
+        updateProfile(utilisateurId, nom, prenom, telephone, null);
+    }
+
+    @Override
+    public void updateProfile(Long utilisateurId, String nom, String prenom, String telephone, String email) {
         String sql =
-                "UPDATE utilisateur " +
-                        "SET nom_utilisateur = ?, prenom_utilisateur = ?, telephone = ? " +
-                        "WHERE id_utilisateur = ?";
+                "UPDATE base_utilisateur " +
+                        "SET nom_utilisateur = ?, prenom_utilisateur = ?, telephone = ?, email = COALESCE(?, email) " +
+                        "WHERE id_utilisateur = ? AND id_utilisateur = @acteur";
 
         try (Connection connection = connectionFactory.createConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -162,13 +191,17 @@ public class UtilisateurRepositoryImplt implements UtilisateurRepository {
             statement.setString(1, nom);
             statement.setString(2, prenom);
             statement.setString(3, telephone);
-            statement.setObject(4, utilisateurId);
+            statement.setString(4, email);
+            statement.setObject(5, utilisateurId);
 
             if (statement.executeUpdate() != 1) {
                 throw new IllegalArgumentException("Utilisateur introuvable");
             }
 
         } catch (SQLException e) {
+            if (e.getErrorCode() == 1062 || "23505".equals(e.getSQLState())) {
+                throw new IllegalArgumentException("Adresse e-mail déjà utilisée", e);
+            }
             throw new RuntimeException(
                     "Erreur lors de la mise à jour du profil", e);
         }
@@ -203,7 +236,7 @@ public class UtilisateurRepositoryImplt implements UtilisateurRepository {
 
     @Override
     public void updateMotDePasse(Long utilisateurId, String motDePasseHache) {
-        executerMiseAJour("UPDATE utilisateur SET mot_de_passe = ? WHERE id_utilisateur = ?",
+        executerMiseAJour("UPDATE base_utilisateur SET mot_de_passe = ? WHERE id_utilisateur = ? AND (id_utilisateur=@acteur OR (@administration=1 AND (cabinet_id=@comptes OR (@comptes=0 AND cabinet_id IS NULL))))",
                 "Erreur lors du changement de mot de passe", motDePasseHache, utilisateurId);
     }
 
