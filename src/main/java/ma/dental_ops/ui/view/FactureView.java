@@ -51,6 +51,7 @@ public final class FactureView extends JFrame {
     private final JButton annuler = bouton("Annuler", false);
     private final JButton previsualiser = bouton("Prévisualiser", false);
     private final JButton imprimer = bouton("Imprimer", false);
+    private JPanel entete;
     private Facture courante;
     private boolean busy;
     private boolean remplissage;
@@ -93,6 +94,19 @@ public final class FactureView extends JFrame {
         charger(null);
     }
 
+    /** Contenu affiché en onglet de « Factures et caisse » : sans son en-tête, l'écran a déjà le sien. */
+    Container contenuOnglet() {
+        Container contenu = getContentPane();
+        setContentPane(new JPanel());
+        entete.setVisible(false);
+        return contenu;
+    }
+
+    /** Relit les factures en gardant celle affichée (elle a pu être payée à la caisse). */
+    void recharger() {
+        if (!busy) charger(courante == null ? null : courante.id());
+    }
+
     private void construireInterface() {
         FacturationBackground fond = new FacturationBackground();
         fond.setLayout(new BorderLayout(0, 14));
@@ -107,7 +121,7 @@ public final class FactureView extends JFrame {
         setContentPane(cadre);
 
         JPanel haut = transparent(new BorderLayout(0, 15));
-        JPanel entete = transparent(new BorderLayout(18, 0));
+        entete = transparent(new BorderLayout(18, 0));
         JLabel logo = new JLabel(Marque.symbole(40, false));
         JPanel titre = transparent(new GridLayout(0, 1, 0, 3));
         titre.add(texte("Facturation", Theme.FONT_TITLE, Theme.TEAL_DARK));
@@ -197,6 +211,7 @@ public final class FactureView extends JFrame {
         facture.add(detail, BorderLayout.CENTER);
 
         JPanel resume = transparent(new BorderLayout(20, 0));
+        ((javax.swing.text.DefaultCaret) motif.getCaret()).setUpdatePolicy(javax.swing.text.DefaultCaret.NEVER_UPDATE); // la page reste en haut
         motif.setEditable(false); motif.setFocusable(false);
         motif.setOpaque(false); motif.setLineWrap(true); motif.setWrapStyleWord(true);
         motif.setFont(Theme.FONT_CHECK); motif.setForeground(Theme.TEXT_MUTED);

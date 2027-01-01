@@ -207,8 +207,7 @@ public class MainView extends JFrame {
 
         Section finances = new Section("Finances");
         if (session.peut(Droit.CONSULTER_FINANCES)) {
-            finances.ajouter("Factures", IconeCharte.Type.FACTURE, this::ouvrirFacturation);
-            finances.ajouter("Caisse", IconeCharte.Type.PORTEFEUILLE, this::ouvrirCaisse);
+            finances.ajouter("Factures et caisse", IconeCharte.Type.PORTEFEUILLE, this::ouvrirFacturation);
         }
         if (session.peut(Droit.GERER_CHARGES)) {
             finances.ajouter("Charges du cabinet", IconeCharte.Type.FLECHE_BAS, this::ouvrirCharges);
@@ -1051,15 +1050,14 @@ public class MainView extends JFrame {
         afficher("Agenda et indisponibilités", () -> new AgendaView(context.getBean(AgendaController.class)));
     }
 
+    /** Factures et caisse : un seul écran, la facturation est son premier onglet. */
     private void ouvrirFacturation() {
-        afficher("Factures", () -> ThemeConfig.avecThemeClair(
-                () -> new FactureView(context.getBean(FactureController.class))));
+        afficher("Factures et caisse", () -> new CaisseView(new CaisseController(
+                context.getBean(CaisseService.class), context.getBean(PatientService.class)), creerFacturation()));
     }
 
-    private void ouvrirCaisse() {
-        afficher("Caisse", () -> new CaisseView(new CaisseController(
-                context.getBean(CaisseService.class), context.getBean(PatientService.class)),
-                this::ouvrirFacturation));
+    private FactureView creerFacturation() {
+        return ThemeConfig.avecThemeClair(() -> new FactureView(context.getBean(FactureController.class)));
     }
 
     private void ouvrirFileAttente() {
