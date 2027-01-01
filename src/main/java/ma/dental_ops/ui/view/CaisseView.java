@@ -28,24 +28,25 @@ import java.time.format.DateTimeParseException;
 import static ma.dental_ops.service.implementation.CaisseServiceImpl.formaterMAD;
 
 /**
- * E-03 / E-06 — Caisse (aux couleurs de la charte, chap. 3.2) :
+ * E-03 / E-06 — Factures et caisse (aux couleurs de la charte, chap. 3.2) :
  * <ul>
- *   <li>onglet « Factures patient » : situation financière (BF-31) et encaissement des factures validées ;</li>
+ *   <li>onglet « Facturation » : générer, valider, annuler et imprimer une facture (FactureView) ;</li>
+ *   <li>onglet « Encaissement » : situation financière (BF-31) et encaissement des factures validées ;</li>
  *   <li>onglet « Encaissements du jour » : total encaissé par mode de paiement et détail ;</li>
  *   <li>onglet « Toutes les factures » : liste paginée, filtrée par période et par statut.</li>
  * </ul>
- * Les factures sont générées, validées et annulées dans l'écran Facturation (FacturationService) :
- * le bouton « Facturation » l'ouvre. La secrétaire encaisse (G) ; le médecin consulte (C).
+ * Une seule entrée de menu : la secrétaire valide la facture puis l'encaisse au même endroit.
+ * La secrétaire gère (G) ; le médecin consulte (C).
  */
 public class CaisseView extends JFrame {
     private static final DateTimeFormatter FORMAT_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final int COL_ID = 0;
 
     private final CaisseController controller;
-    private final Runnable ouvrirFacturation;
+    private final FactureView facturation;
     private final boolean gestion = Session.getInstance().peut(Droit.GERER_FINANCES);
 
-    // --- Onglet Factures patient ---
+    // --- Onglet Encaissement ---
     private final JTextField recherche = Charte.champ(new JTextField(14));
     private final DefaultTableModel patientsModel = tableModel("ID", "Nom", "Prénom", "Téléphone");
     private final JTable patientsTable = new JTable(patientsModel);
@@ -96,10 +97,10 @@ public class CaisseView extends JFrame {
         this(controller, null);
     }
 
-    /** @param ouvrirFacturation ouvre l'écran Facturation (null : bouton masqué) */
-    public CaisseView(CaisseController controller, Runnable ouvrirFacturation) {
+    /** @param facturation écran Facturation, affiché en premier onglet (null : pas d'onglet) */
+    public CaisseView(CaisseController controller, FactureView facturation) {
         this.controller = controller;
-        this.ouvrirFacturation = ouvrirFacturation;
+        this.facturation = facturation;
         setTitle("DentalSoft - Caisse");
         setSize(1240, 680);
         setMinimumSize(new Dimension(1200, 620));
@@ -108,18 +109,26 @@ public class CaisseView extends JFrame {
 
         JPanel zone = ElementsVue.zoneTravail(entete());
 
-        onglets.addTab("Factures patient", ongletFactures());
+        onglets.addTab("Encaissement", ongletFactures());
         onglets.addTab("Encaissements du jour", ongletJour());
         onglets.addTab("Toutes les factures", ongletToutes());
         if (Session.getInstance().peut(Droit.CONSULTER_FINANCES)) {
             onglets.addTab("Trésorerie", new IndicateursFinanciersPanel());
         }
         onglets.addChangeListener(e -> {
-            if (onglets.getSelectedIndex() == 1) chargerJour();
-            if (onglets.getSelectedIndex() == 2) chargerToutes();
+            // Chaque onglet relit la base : une facture validée ou payée est à jour partout
+            int onglet = onglets.getSelectedIndex() - (facturation == null ? 0 : 1);
+            if (onglet == -1) facturation.recharger();
+            if (onglet == 0) chargerSituation();
+            if (onglet == 1) chargerJour();
+            if (onglet == 2) chargerToutes();
         });
         zone.add(onglets, BorderLayout.CENTER);
         setContentPane(zone);
+        if (facturation != null) {
+            onglets.insertTab("Facturation", null, facturation.contenuOnglet(), null, 0);
+            onglets.setSelectedIndex(0);
+        }
 
         chargerPatients();
         afficherSituation(null);
@@ -131,15 +140,16 @@ public class CaisseView extends JFrame {
 
     private JPanel entete() {
         String sousTitre = gestion
-                ? "Encaissement des factures validées et suivi des paiements"
+                ? "Validez une facture, encaissez-la et suivez les paiements"
                 : "Consultation de la facturation (lecture seule)";
-        if (ouvrirFacturation == null) {
-            return Charte.enTete(IconeCharte.Type.BATIMENT, "Caisse", sousTitre);
-        }
-        JButton facturation = Charte.boutonSecondaire("Facturation", null);
-        facturation.setToolTipText("Générer, valider ou annuler une facture");
-        facturation.addActionListener(e -> ouvrirFacturation.run());
-        return Charte.enTete(IconeCharte.Type.BATIMENT, "Caisse", sousTitre, facturation);
+        return Charte.enTete(IconeCharte.Type.BATIMENT, "Factures et caisse", sousTitre);
+    }
+
+    /** La fenêtre cachée de l'onglet Facturation (parent de ses messages) est libérée avec l'écran. */
+    @Override
+    public void dispose() {
+        if (facturation != null) facturation.dispose();
+        super.dispose();
     }
 
     private JComponent ongletFactures() {
@@ -392,7 +402,7 @@ public class CaisseView extends JFrame {
         });
     }
 
-    /** Ouvre l'onglet « Factures patient » sur le patient de la facture choisie. */
+    /** Ouvre l'onglet « Encaissement » sur le patient de la facture choisie. */
     private void ouvrirPatientDeLaFacture() {
         int row = toutesTable.getSelectedRow();
         if (row == -1) {
@@ -406,7 +416,7 @@ public class CaisseView extends JFrame {
                 return;
             }
             recherche.setText(reponse.data().getNom());
-            onglets.setSelectedIndex(0);
+            onglets.setSelectedIndex(facturation == null ? 0 : 1); // onglet Encaissement
             chargerPatients(patientId);
         });
     }
@@ -522,7 +532,7 @@ public class CaisseView extends JFrame {
         }
         if (!"VALIDEE".equals(facture.getStatut())) {
             JOptionPane.showMessageDialog(this, "Seule une facture validée peut être encaissée.\n"
-                    + "Validez-la d'abord dans l'écran Facturation.", "Facture non validée",
+                    + "Validez-la d'abord dans l'onglet Facturation.", "Facture non validée",
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -582,7 +592,7 @@ public class CaisseView extends JFrame {
         if (btnEncaisser == null) return;
         btnEncaisser.setEnabled(f != null && "VALIDEE".equals(f.getStatut()) && f.getResteAPayer().signum() > 0);
         btnEncaisser.setToolTipText(f != null && "EN_ATTENTE".equals(f.getStatut())
-                ? "Facture à valider d'abord dans l'écran Facturation" : null);
+                ? "Facture à valider d'abord dans l'onglet Facturation" : null);
     }
 
     // =================================================================

@@ -137,7 +137,7 @@ public class CaisseServiceImpl implements CaisseService {
             // La facturation fige la facture à la validation : on n'encaisse qu'une facture validée
             if (!VALIDEE.equals(facture.getStatut())) {
                 return ResponseDTO.echec("Cette facture n'est pas encore validée : "
-                        + "validez-la d'abord dans l'écran Facturation.");
+                        + "validez-la d'abord dans l'onglet Facturation.");
             }
             if (montant.compareTo(facture.getResteAPayer()) > 0) {
                 return ResponseDTO.echec("Le montant dépasse le reste à payer ("
